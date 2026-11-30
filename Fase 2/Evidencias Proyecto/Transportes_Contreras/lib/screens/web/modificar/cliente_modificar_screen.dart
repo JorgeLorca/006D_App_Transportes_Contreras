@@ -8,7 +8,7 @@ import '../../../repositories/repository_exception.dart';
 import '../../../repositories/ubicaciones_repository.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/formato.dart';
-import '../../../widgets/admin_shell.dart';
+import '../../../widgets/modificar_form_layout.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/form_section_card.dart';
 
@@ -252,151 +252,28 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
     );
   }
 
-  Widget _buildBotonActualizar({bool expandido = false}) {
-    final boton = ElevatedButton.icon(
-      onPressed: _guardando ? null : _actualizar,
-      icon: _guardando
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-            )
-          : const Icon(Icons.save_outlined, size: 16),
-      label: Text(_guardando ? 'ACTUALIZANDO...' : 'ACTUALIZAR CLIENTE'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 0.3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    );
-
-    if (expandido) {
-      return SizedBox(
-        width: double.infinity,
-        child: boton,
-      );
-    }
-    return boton;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final double anchoPantalla = MediaQuery.of(context).size.width;
-    final bool esPantallaPequena = anchoPantalla < 750;
-
-    return AdminShell(
+    return ModificarFormLayout(
+      formKey: _formKey,
       selectedIndex: 11,
-      showBackButton: true,
-      title: 'Modificar Cliente',
-      subtitle: 'Actualice la información del socio logístico.',
-      // En celular se oculta de la barra superior para no tapar los títulos
-      actions: esPantallaPequena ? null : [_buildBotonActualizar(expandido: false)],
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(esPantallaPequena ? 16.0 : 24.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildAvisoEdicion(esPantallaPequena),
-                  const SizedBox(height: 20),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth > 860;
-
-                      final datosGenerales = _buildDatosGenerales();
-                      final tarifas = _buildTarifas();
-
-                      if (isWide) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 3, child: datosGenerales),
-                            const SizedBox(width: 20),
-                            Expanded(flex: 2, child: tarifas),
-                          ],
-                        );
-                      }
-                      return Column(
-                        children: [
-                          datosGenerales,
-                          const SizedBox(height: 20),
-                          tarifas,
-                        ],
-                      );
-                    },
-                  ),
-
-                  // Botón ACTUALIZAR al final de la pantalla para celulares
-                  if (esPantallaPequena) ...[
-                    const SizedBox(height: 24),
-                    _buildBotonActualizar(expandido: true),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
-            ),
-          ),
+      shellTitle: 'Modificar Cliente',
+      bannerIcon: Icons.apartment_outlined,
+      bannerWatermarkIcon: Icons.apartment_rounded,
+      bannerTitle: 'Modificar Cliente',
+      bannerSubtitle: 'Actualice la información del socio logístico.',
+      avisoMensaje: 'Estás modificando un cliente existente. Los cambios se guardan sobre el mismo '
+          'registro y se reflejarán de inmediato en las liquidaciones futuras.',
+      guardando: _guardando,
+      onGuardar: _actualizar,
+      textoGuardar: 'ACTUALIZAR CLIENTE',
+      textoGuardando: 'ACTUALIZANDO...',
+      secciones: [
+        ColumnasFlex(
+          izquierda: _buildDatosGenerales(),
+          derecha: _buildTarifas(),
         ),
-      ),
-    );
-  }
-
-  Widget _buildAvisoEdicion(bool esPantallaPequena) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.infoBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.infoBorder),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(8)),
-            alignment: Alignment.center,
-            child: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textPrimary),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Edición de Registro',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
-                SizedBox(height: 4),
-                Text(
-                  'Estás modificando un cliente existente. Los cambios se guardan sobre el mismo '
-                  'registro y se reflejarán de inmediato en las liquidaciones futuras.',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-          if (!esPantallaPequena) ...[
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.infoBorder),
-              ),
-              child: const Text('Versión Web 4.0',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 
@@ -404,10 +281,10 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AccentHeaderCard(
+        TarjetaSeccionForm(
           icon: Icons.apartment_outlined,
           title: 'Datos Generales',
-          description: 'Información legal, de contacto y ubicación de la organización.',
+          subtitle: 'Información legal, de contacto y ubicación de la organización.',
           child: Column(
             children: [
               LabeledTextField(
@@ -440,127 +317,41 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
                 validator: (v) => _requerido(v, 'Ingresa la dirección'),
               ),
               const SizedBox(height: 16),
-
-              if (_errorRegiones != null) _buildErrorRegiones(),
-
-              // Región y Comuna: 2 columnas en PC y 1 columna por fila en móvil
-              if (_errorRegiones == null)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final bool esAncho = constraints.maxWidth > 550;
-
-                    final campoRegion = LabeledDropdownField(
-                      label: 'Región',
-                      value: _selectedRegionId,
-                      items: _regiones.map((r) => DropdownOption(r.id, r.nombre)).toList(),
-                      icon: Icons.public_outlined,
-                      hint: 'Selecciona región',
-                      loading: _cargandoRegiones,
-                      onChanged: _onRegionChanged,
-                      validator: (v) => v == null ? 'Selecciona una región' : null,
-                    );
-
-                    final campoComuna = LabeledDropdownField(
-                      label: 'Comuna',
-                      value: _selectedComunaId,
-                      items: _comunas.map((c) => DropdownOption(c.id, c.nombre)).toList(),
-                      icon: Icons.location_on_outlined,
-                      hint: _selectedRegionId == null ? 'Primero elige región' : 'Selecciona comuna',
-                      enabled: _selectedRegionId != null,
-                      loading: _cargandoComunas,
-                      onChanged: (v) => setState(() => _selectedComunaId = v),
-                      validator: (v) => v == null ? 'Selecciona una comuna' : null,
-                    );
-
-                    if (esAncho) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: campoRegion),
-                          const SizedBox(width: 16),
-                          Expanded(child: campoComuna),
-                        ],
-                      );
-                    }
-
-                    return Column(
-                      children: [
-                        campoRegion,
-                        const SizedBox(height: 16),
-                        campoComuna,
-                      ],
-                    );
-                  },
-                ),
+              UbicacionRegionComuna(
+                regiones: _regiones,
+                comunas: _comunas,
+                regionId: _selectedRegionId,
+                comunaId: _selectedComunaId,
+                cargandoRegiones: _cargandoRegiones,
+                cargandoComunas: _cargandoComunas,
+                errorRegiones: _errorRegiones,
+                onReintentar: _cargarRegiones,
+                onRegionChanged: _onRegionChanged,
+                onComunaChanged: (v) => setState(() => _selectedComunaId = v),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 16, color: AppColors.textSecondary),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Los valores ingresados se utilizarán como base para la liquidación de servicios '
-                  'automáticos. Asegúrese de verificar las tarifas contractuales vigentes antes de '
-                  'guardar los cambios.',
-                  style: TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic, color: AppColors.textSecondary),
-                ),
-              ),
-            ],
-          ),
+        const NotaInformativa(
+          cursiva: true,
+          texto: 'Los valores ingresados se utilizarán como base para la liquidación de servicios '
+              'automáticos. Asegúrese de verificar las tarifas contractuales vigentes antes de '
+              'guardar los cambios.',
         ),
       ],
     );
   }
 
-  Widget _buildErrorRegiones() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.red.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(_errorRegiones!, style: TextStyle(color: Colors.red.shade700, fontSize: 13)),
-          ),
-          TextButton(
-            onPressed: _cargandoRegiones ? null : _cargarRegiones,
-            child: const Text('REINTENTAR'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTarifas() {
-    return AccentHeaderCard(
+    return TarjetaSeccionForm(
       icon: Icons.attach_money,
       title: 'Configuración de Tarifas',
-      description: 'Ajuste las tarifas para cada tipo de camión que se le puede asignar a este cliente. '
+      subtitle: 'Ajuste las tarifas para cada tipo de camión que se le puede asignar a este cliente. '
           'El viaje se cobra con el juego de tarifas que corresponda al camión usado.',
       child: Column(
         children: [
-          _buildEtiquetaTipoCamion(
-            icono: Icons.local_shipping_outlined,
-            texto: 'Camión simple',
-          ),
+          _buildEtiquetaTipoCamion(icono: Icons.local_shipping_outlined, texto: 'Camión simple'),
           const SizedBox(height: 14),
           LabeledCurrencyField(
             label: 'Valor viaje estándar (CLP)',
@@ -585,10 +376,7 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
           const SizedBox(height: 22),
           const Divider(color: AppColors.border),
           const SizedBox(height: 18),
-          _buildEtiquetaTipoCamion(
-            icono: Icons.rv_hookup_outlined,
-            texto: 'Camión rampla',
-          ),
+          _buildEtiquetaTipoCamion(icono: Icons.rv_hookup_outlined, texto: 'Camión rampla'),
           const SizedBox(height: 14),
           LabeledCurrencyField(
             label: 'Valor viaje rampla (CLP)',

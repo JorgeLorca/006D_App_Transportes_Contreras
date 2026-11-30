@@ -6,6 +6,8 @@ import 'cliente_form_screen.dart';
 import 'modificar/cliente_modificar_screen.dart';
 import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
+import '../../widgets/entity_list_card.dart';
+import '../../widgets/detalle_dialog.dart';
 
 typedef ClienteItem = Map<String, dynamic>;
 
@@ -135,6 +137,8 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
             'valor_peoneta_rampla': map['valor_peoneta_rampla'] ?? 0,
             'creado_en': (map['creado_en'] ?? '').toString(),
             'region_id': regionIdRaw,
+            'region': nombreRegion,
+            'comuna': nombreComuna,
             'comuna_id': comunaIdRaw,
             'nombre': nombre,
             'iniciales': iniciales,
@@ -218,237 +222,98 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
   }
 
   void _abrirModalFichaCliente(ClienteItem item) {
-    final String direccionMostrar = (item['ubicacion'] ?? item['direccion'] ?? 'Sin dirección').toString();
+    String v(dynamic x) => (x ?? '').toString().trim();
+    String clp(dynamic x) => _formatearClp(x).replaceAll('\$', '');
 
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final screenWidth = MediaQuery.of(ctx).size.width;
-        final isCompact = screenWidth < 600;
-
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          backgroundColor: Colors.white,
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 14 : 24,
-            vertical: 24,
+    mostrarFichaDetalle(
+      context,
+      tema: DetalleTema.naranja,
+      icono: Icons.apartment_rounded,
+      titulo: v(item['nombre_empresa']).isEmpty ? 'Cliente' : v(item['nombre_empresa']),
+      subtitulo: 'Cliente',
+      marcaAgua: Icons.apartment_rounded,
+      estado: const EstadoBadge(texto: 'Activo', tipo: EstadoTipo.ok),
+      secciones: [
+        DetalleSeccion(
+          icono: Icons.apartment_rounded,
+          titulo: 'Información General',
+          child: DetalleCampos(
+            columnas: 3,
+            campos: [
+              DetalleCampo(
+                icono: Icons.business_center_outlined,
+                label: 'Nombre Empresa / Razón Social',
+                valor: v(item['nombre_empresa']),
+              ),
+              DetalleCampo(
+                icono: Icons.call_outlined,
+                label: 'Teléfono de Contacto',
+                valor: v(item['telefono']),
+              ),
+              DetalleCampo(icono: Icons.public, label: 'Región', valor: v(item['region'])),
+              DetalleCampo(
+                icono: Icons.person_outline,
+                label: 'Contacto (Persona Responsable)',
+                valor: v(item['nombre_contacto']),
+              ),
+              DetalleCampo(
+                icono: Icons.place_outlined,
+                label: 'Dirección Legal / Operativa',
+                valor: v(item['direccion']),
+              ),
+              DetalleCampo(icono: Icons.location_city_outlined, label: 'Comuna', valor: v(item['comuna'])),
+            ],
           ),
-          child: Container(
-            width: 600,
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-            ),
-            padding: EdgeInsets.all(isCompact ? 18 : 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Cabecera con cierre superior
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 22,
-                            backgroundColor: const Color(0xFF334155),
-                            child: Text(
-                              item['iniciales'] ?? 'CL',
-                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['nombre_empresa'] ?? 'Cliente',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Ficha Corporativa y Tarifario',
-                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary, size: 20),
-                      tooltip: 'Cerrar ficha',
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1, color: AppColors.border),
-                const SizedBox(height: 16),
-
-                // Contenido con scroll
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Sección 1: Datos Generales
-                        const Text(
-                          'INFORMACIÓN GENERAL',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildFilaDetalleFicha(
-                                icono: Icons.business_outlined,
-                                etiqueta: 'Nombre Empresa',
-                                valor: (item['nombre_empresa'] ?? '—').toString(),
-                              ),
-                              const Divider(height: 18, color: AppColors.border),
-                              _buildFilaDetalleFicha(
-                                icono: Icons.person_outline,
-                                etiqueta: 'Nombre Contacto',
-                                valor: (item['nombre_contacto'] ?? '—').toString(),
-                              ),
-                              const Divider(height: 18, color: AppColors.border),
-                              _buildFilaDetalleFicha(
-                                icono: Icons.phone_outlined,
-                                etiqueta: 'Teléfono',
-                                valor: (item['telefono'] ?? '—').toString(),
-                              ),
-                              const Divider(height: 18, color: AppColors.border),
-                              _buildFilaDetalleFicha(
-                                icono: Icons.location_on_outlined,
-                                etiqueta: 'Dirección',
-                                valor: direccionMostrar,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        // Sección 2: Tarifario Camión Simple
-                        const Text(
-                          'TARIFARIO CAMIÓN',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildFilaTarifaFicha('Valor Viaje Camión', _formatearClp(item['valor_viaje_camion'])),
-                              const Divider(height: 16, color: AppColors.border),
-                              _buildFilaTarifaFicha('Tarifa Nocturna Camión', _formatearClp(item['tarifa_nocturna_camion'])),
-                              const Divider(height: 16, color: AppColors.border),
-                              _buildFilaTarifaFicha('Valor Peoneta Camión', _formatearClp(item['valor_peoneta_camion'])),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        // Sección 3: Tarifario Rampla
-                        const Text(
-                          'TARIFARIO RAMPLA',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildFilaTarifaFicha('Valor Viaje Rampla', _formatearClp(item['valor_viaje_rampla'])),
-                              const Divider(height: 16, color: AppColors.border),
-                              _buildFilaTarifaFicha('Tarifa Nocturna Rampla', _formatearClp(item['tarifa_nocturna_rampla'])),
-                              const Divider(height: 16, color: AppColors.border),
-                              _buildFilaTarifaFicha('Valor Peoneta Rampla', _formatearClp(item['valor_peoneta_rampla'])),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+        ),
+        DetalleSeccion(
+          icono: Icons.payments_outlined,
+          titulo: 'Precios y Tarifas',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DetalleCampos(
+                columnas: 3,
+                campos: [
+                  DetalleCampo(
+                    icono: Icons.paid_outlined,
+                    label: 'Valor Viaje Estándar (CLP)',
+                    valor: clp(item['valor_viaje_camion']),
                   ),
-                ),
-              ],
-            ),
+                  DetalleCampo(
+                    icono: Icons.nightlight_outlined,
+                    label: 'Tarifa Nocturna / Recargo (CLP)',
+                    valor: clp(item['tarifa_nocturna_camion']),
+                  ),
+                  DetalleCampo(
+                    icono: Icons.engineering_outlined,
+                    label: 'Peoneta (CLP)',
+                    valor: clp(item['valor_peoneta_camion']),
+                  ),
+                ],
+              ),
+              const DetalleSubtitulo(icono: Icons.local_shipping_outlined, texto: 'Camión Rampla'),
+              DetalleCampos(
+                columnas: 3,
+                campos: [
+                  DetalleCampo(
+                    icono: Icons.paid_outlined,
+                    label: 'Valor Viaje Rampla (CLP)',
+                    valor: clp(item['valor_viaje_rampla']),
+                  ),
+                  DetalleCampo(
+                    icono: Icons.nightlight_outlined,
+                    label: 'Tarifa Nocturna Rampla (CLP)',
+                    valor: clp(item['tarifa_nocturna_rampla']),
+                  ),
+                  DetalleCampo(
+                    icono: Icons.engineering_outlined,
+                    label: 'Peoneta Rampla (CLP)',
+                    valor: clp(item['valor_peoneta_rampla']),
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildFilaDetalleFicha({
-    required IconData icono,
-    required String etiqueta,
-    required String valor,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icono, size: 16, color: AppColors.textSecondary),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 130,
-          child: Text(
-            etiqueta,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            valor.isEmpty ? '—' : valor,
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFilaTarifaFicha(String concepto, String montoFormateado) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Text(
-            concepto,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-          ),
-        ),
-        Text(
-          montoFormateado,
-          style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -614,22 +479,11 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
           else if (_clientes.isEmpty)
             _buildCartelSinRegistros()
           else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final int columnas = constraints.maxWidth > 1050 ? 3 : (constraints.maxWidth > 700 ? 2 : 1);
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _clientesPaginados.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columnas,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    mainAxisExtent: 206,
-                  ),
-                  itemBuilder: (context, index) => _buildTarjeta(_clientesPaginados[index]),
-                );
-              },
+            EntityGrid(
+              itemCount: _clientesPaginados.length,
+              anchoMinimo: 350,
+              maxColumnas: 3,
+              itemBuilder: (context, index) => _buildTarjeta(_clientesPaginados[index]),
             ),
           const SizedBox(height: 24),
 
@@ -698,15 +552,18 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icono, size: 15, color: AppColors.textSecondary),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icono, size: 15, color: AppColors.textSecondary),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               texto.isEmpty ? '—' : texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              softWrap: true,
+              style: const TextStyle(fontSize: 12, height: 1.25, color: AppColors.textSecondary),
             ),
           ),
         ],
@@ -725,10 +582,10 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
         boxShadow: sombraTarjeta,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Row(
+          Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
@@ -743,33 +600,37 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: Text(
-                              item['nombre'],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14.5,
-                                color: AppColors.textPrimary,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                item['nombre'],
+                                softWrap: true,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  height: 1.2,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.successBg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Text(
-                              'ACTIVO',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.success),
                             ),
                           ),
                           _buildMenuTarjeta(item),
                         ],
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.successBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'ACTIVO',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.success),
+                        ),
                       ),
                       const SizedBox(height: 6),
                       _lineaDato(Icons.person_outline, 'Contacto: ${item['contacto']}'),
@@ -780,7 +641,7 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
                 ),
               ],
             ),
-          ),
+          const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFEEF1F7)),
           const SizedBox(height: 8),
           Padding(
@@ -796,8 +657,7 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
                       Expanded(
                         child: Text(
                           hace.isEmpty ? 'Sin fecha de registro' : 'Registrado: $hace',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                         ),
                       ),

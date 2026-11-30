@@ -6,10 +6,10 @@ import '../../models/trabajador.dart';
 import '../../repositories/repository_exception.dart';
 import '../../repositories/trabajadores_repository.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/admin_shell.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/document_upload_field.dart';
 import '../../widgets/form_section_card.dart';
+import '../../widgets/modificar_form_layout.dart';
 
 import '../../utils/formato.dart';
 
@@ -98,11 +98,6 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
     super.dispose();
   }
 
-  bool get _datosBasicosOk =>
-      _nombreCtrl.text.trim().isNotEmpty &&
-      _rutCtrl.text.trim().isNotEmpty &&
-      _correoCtrl.text.trim().isNotEmpty;
-
   bool get _docsPendientes => !_carnetCargado || !_licenciaCargada;
 
   Future<void> _seleccionarFecha() async {
@@ -169,6 +164,7 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
 
     final confirmado = await mostrarDialogoConfirmacion(
       context,
+      tema: FormTema.crear,
       titulo: 'Confirmar registro de trabajador',
       mensaje: 'Revisa los datos antes de guardar.',
       resumen: {
@@ -282,90 +278,25 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double anchoPantalla = MediaQuery.of(context).size.width;
-    final bool esPantallaPequena = anchoPantalla < 750;
+    final bool docsPendientes = _docsPendientes;
 
-    return AdminShell(
+    return CrearFormLayout(
+      formKey: _formKey,
       selectedIndex: 12,
-      showBackButton: true,
-      title: 'Registro de Trabajador',
-      child: Form(
-        key: _formKey,
-        onChanged: () => setState(() {}),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(esPantallaPequena ? 16.0 : 24.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth > 860;
-
-                  final formColumn = _buildFormColumn(constraints.maxWidth);
-                  final sideColumn = _buildSideColumn();
-
-                  if (isWide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 2, child: formColumn),
-                        const SizedBox(width: 24),
-                        SizedBox(width: 340, child: sideColumn),
-                      ],
-                    );
-                  }
-                  return Column(
-                    children: [
-                      formColumn,
-                      const SizedBox(height: 24),
-                      sideColumn,
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFormColumn(double contenedorWidth) {
-    final bool dosColumnas = contenedorWidth > 620;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Icon(Icons.badge_outlined, color: AppColors.textPrimary),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Datos del Personal',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                  Text('Complete todos los campos requeridos para el alta en el sistema.',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
-        // 1. Nombre e identificación
-        FormSectionCard(
+      shellTitle: 'Registro de Trabajador',
+      maxWidth: 900,
+      bannerIcon: Icons.badge_outlined,
+      bannerWatermarkIcon: Icons.groups_rounded,
+      bannerTitle: 'Registro de Trabajador',
+      bannerSubtitle: 'Complete todos los campos requeridos para el alta del personal en el sistema.',
+      avisoMensaje: 'Estás registrando un nuevo trabajador. Sus credenciales le permitirán iniciar sesión '
+          'en la aplicación móvil de Transportes Contreras.',
+      guardando: _guardando,
+      onGuardar: _guardar,
+      textoGuardar: 'GUARDAR TRABAJADOR',
+      textoGuardando: 'GUARDANDO...',
+      secciones: [
+        TarjetaSeccionForm(
           icon: Icons.person_outline,
           title: 'Nombre y identificación',
           child: Column(
@@ -378,60 +309,24 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
                 validator: _validarNombre,
               ),
               const SizedBox(height: 16),
-
-              // RUT y Fecha de Nacimiento responsivos
-              if (dosColumnas)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCampoRut()),
-                    const SizedBox(width: 16),
-                    Expanded(child: _buildCampoFechaNacimiento()),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    _buildCampoRut(),
-                    const SizedBox(height: 16),
-                    _buildCampoFechaNacimiento(),
-                  ],
-                ),
+              GrillaResponsiva(
+                anchoMinimo: 620,
+                espacioH: 16,
+                hijos: [_buildCampoRut(), _buildCampoFechaNacimiento()],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-
-        // 2. Información de contacto
-        FormSectionCard(
+        TarjetaSeccionForm(
           icon: Icons.mail_outline,
           title: 'Información de contacto',
-          child: Column(
-            children: [
-              if (dosColumnas)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCampoCorreo()),
-                    const SizedBox(width: 16),
-                    Expanded(child: _buildCampoTelefono()),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    _buildCampoCorreo(),
-                    const SizedBox(height: 16),
-                    _buildCampoTelefono(),
-                  ],
-                ),
-            ],
+          child: GrillaResponsiva(
+            anchoMinimo: 620,
+            espacioH: 16,
+            hijos: [_buildCampoCorreo(), _buildCampoTelefono()],
           ),
         ),
-        const SizedBox(height: 20),
-
-        // 3. Acceso a la app
-        FormSectionCard(
+        TarjetaSeccionForm(
           icon: Icons.fingerprint,
           title: 'Acceso a la app',
           child: Column(
@@ -441,13 +336,14 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.infoBg,
+                  color: AppColors.crearBg,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.infoBorder),
+                  border: Border.all(color: AppColors.crearBorder),
                 ),
                 child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline, size: 18, color: Colors.blueAccent),
+                    Icon(Icons.info_outline, size: 18, color: AppColors.crearDark),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -459,50 +355,70 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              if (dosColumnas)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCampoPassword()),
-                    const SizedBox(width: 16),
-                    Expanded(child: _buildCampoConfirmPassword()),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    _buildCampoPassword(),
-                    const SizedBox(height: 16),
-                    _buildCampoConfirmPassword(),
-                  ],
-                ),
+              GrillaResponsiva(
+                anchoMinimo: 620,
+                espacioH: 16,
+                hijos: [_buildCampoPassword(), _buildCampoConfirmPassword()],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
-
-        // Botón Guardar (Se eliminó "Cancelar y volver" redundante)
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _guardando ? null : _guardar,
-            icon: _guardando
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.save_outlined, size: 18),
-            label: Text(_guardando ? 'GUARDANDO...' : 'GUARDAR REGISTRO'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
+        TarjetaSeccionForm(
+          icon: Icons.description_outlined,
+          title: 'Documentación',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GrillaResponsiva(
+                anchoMinimo: 620,
+                espacioH: 16,
+                hijos: [
+                  DocumentUploadField(
+                    key: ValueKey('carnet-$_formVersion'),
+                    label: 'Carnet de identidad',
+                    onFileSelected: (f) => setState(() {
+                      _carnetFile = f;
+                      _carnetCargado = true;
+                    }),
+                  ),
+                  DocumentUploadField(
+                    key: ValueKey('licencia-$_formVersion'),
+                    label: 'Licencia de conducir',
+                    onFileSelected: (f) => setState(() {
+                      _licenciaFile = f;
+                      _licenciaCargada = true;
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    docsPendientes ? Icons.error_outline : Icons.check_circle_outline,
+                    size: 16,
+                    color: docsPendientes ? AppColors.warning : AppColors.success,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      docsPendientes ? 'Aún faltan documentos por adjuntar.' : 'Documentos completos.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: docsPendientes ? AppColors.warning : AppColors.success,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
+        ),
+        const NotaInformativa(
+          texto: 'La revisión de documentos será realizada por el departamento de recursos humanos '
+              'en un plazo de 24hs hábiles.',
         ),
       ],
     );
@@ -578,134 +494,6 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
         icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
         onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
       ),
-    );
-  }
-
-  Widget _buildSideColumn() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: BoxDecoration(
-            color: AppColors.successBg,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.verified_user_outlined, size: 16, color: AppColors.success),
-              SizedBox(width: 6),
-              Text('Formulario de Seguridad Verificado',
-                  style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600, fontSize: 12)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              const CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.surfaceMuted,
-                child: Icon(Icons.person, size: 36, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _nombreCtrl.text.trim().isEmpty ? 'NUEVO TRABAJADOR' : _nombreCtrl.text.trim().toUpperCase(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-              const Text('ID Pendiente', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-              const SizedBox(height: 12),
-              const Divider(color: AppColors.border),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _EstadoChip(
-                    icon: _datosBasicosOk ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: _datosBasicosOk ? AppColors.success : AppColors.textSecondary,
-                    label: 'Datos OK',
-                  ),
-                  _EstadoChip(
-                    icon: Icons.error_outline,
-                    color: _docsPendientes ? AppColors.warning : AppColors.success,
-                    label: _docsPendientes ? 'Docs Pendientes' : 'Docs OK',
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FormSectionCard(
-          icon: Icons.description_outlined,
-          title: 'Documentación',
-          child: Column(
-            children: [
-              DocumentUploadField(
-                key: ValueKey('carnet-$_formVersion'),
-                label: 'Carnet de identidad',
-                onFileSelected: (f) => setState(() {
-                  _carnetFile = f;
-                  _carnetCargado = true;
-                }),
-              ),
-              const SizedBox(height: 16),
-              DocumentUploadField(
-                key: ValueKey('licencia-$_formVersion'),
-                label: 'Licencia de conducir',
-                onFileSelected: (f) => setState(() {
-                  _licenciaFile = f;
-                  _licenciaCargada = true;
-                }),
-              ),
-              const SizedBox(height: 12),
-              const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, size: 14, color: AppColors.textSecondary),
-                  SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'La revisión de documentos será realizada por el departamento de recursos humanos en un plazo de 24hs hábiles.',
-                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EstadoChip extends StatelessWidget {
-  const _EstadoChip({required this.icon, required this.color, required this.label});
-
-  final IconData icon;
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(height: 4),
-        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-      ],
     );
   }
 }

@@ -7,6 +7,8 @@ import 'modificar/camion_modificar_screen.dart';
 import '../../widgets/page_hero_banner.dart';
 import '../../widgets/entity_list_card.dart';
 import '../../widgets/list_page_widgets.dart';
+import '../../widgets/detalle_dialog.dart';
+import '../../widgets/documento_viewer.dart';
 
 typedef CamionItem = Map<String, dynamic>;
 
@@ -18,6 +20,10 @@ class ListaCamionesScreen extends StatefulWidget {
 }
 
 class _ListaCamionesScreenState extends State<ListaCamionesScreen> {
+  // TODO: ajusta al nombre real del bucket donde se guardan los documentos de camiones.
+  // (Si en la BD guardas URLs completas https://..., no se usa.)
+  static const String _bucketDocumentos = 'documentos_camiones';
+
   final int _itemsPorPagina = 12;
   final TextEditingController _searchController = TextEditingController();
   int _paginaActual = 1;
@@ -285,24 +291,76 @@ class _ListaCamionesScreenState extends State<ListaCamionesScreen> {
 
   void _verDetalle(CamionItem item) {
     final bool disp = item['disponible'] == true;
-    String doc(String clave) => item[clave].toString().trim().isEmpty ? 'Pendiente' : 'Adjunto';
+    final String patente = item['patente'].toString();
+    final String marca = item['marca'].toString();
+    final String modelo = item['modelo'].toString();
 
-    mostrarDetalleDialog(
+    Widget doc(IconData icono, String titulo, String clave) {
+      final String ruta = (item[clave] ?? '').toString().trim();
+      final bool adjunto = ruta.isNotEmpty && ruta.toLowerCase() != 'null';
+      return DetalleDocumento(
+        icono: icono,
+        titulo: titulo,
+        estado: EstadoBadge(
+          texto: adjunto ? 'Adjunto' : 'Sin adjuntar',
+          tipo: adjunto ? EstadoTipo.ok : EstadoTipo.alerta,
+        ),
+        onVer: () => mostrarVisorDocumento(
+          context,
+          titulo: titulo,
+          subtitulo: 'Camión $patente',
+          mensajeSinArchivo: 'El camión $patente no tiene un documento adjunto para: $titulo.',
+          rutaArchivo: ruta,
+          bucket: _bucketDocumentos,
+          icono: icono,
+        ),
+      );
+    }
+
+    mostrarFichaDetalle(
       context,
-      icono: Icons.local_shipping_outlined,
-      titulo: item['patente'].toString(),
+      tema: DetalleTema.oscuro,
+      icono: Icons.local_shipping,
+      etiquetaSuperior: 'Camión',
+      titulo: patente,
+      subtitulo: '$marca   •   $modelo',
+      marcaAgua: Icons.local_shipping_outlined,
+      mostrarCerrarX: false,
       estado: EstadoBadge(
         texto: disp ? 'Disponible' : 'No disponible',
         tipo: disp ? EstadoTipo.ok : EstadoTipo.peligro,
       ),
-      filas: [
-        DetalleFila('Marca', item['marca'].toString()),
-        DetalleFila('Modelo', item['modelo'].toString()),
-        DetalleFila('Año', '${item['anio'] ?? '—'}'),
-        DetalleFila('Revisión técnica', doc('url_revision_tecnica')),
-        DetalleFila('Permiso circulación', doc('url_permiso_circulacion')),
-        DetalleFila('Seguro SOAP', doc('url_seguro_soap')),
-        DetalleFila('Padrón', doc('url_padron')),
+      secciones: [
+        DetalleSeccion(
+          icono: Icons.settings_outlined,
+          titulo: 'Información Técnica',
+          child: DetalleCampos(
+            columnas: 4,
+            campos: [
+              DetalleCampo(icono: Icons.factory_outlined, label: 'Marca', valor: marca),
+              DetalleCampo(icono: Icons.local_shipping_outlined, label: 'Modelo', valor: modelo),
+              DetalleCampo(icono: Icons.pin_outlined, label: 'Patente (PPU)', valor: patente),
+              DetalleCampo(
+                icono: Icons.calendar_month_outlined,
+                label: 'Año de Fabricación',
+                valor: '${item['anio'] ?? ''}',
+              ),
+            ],
+          ),
+        ),
+        DetalleSeccion(
+          icono: Icons.folder_open_outlined,
+          titulo: 'Documentación',
+          child: DetalleGrid(
+            columnas: 4,
+            children: [
+              doc(Icons.event_available_outlined, 'Revisión Técnica', 'url_revision_tecnica'),
+              doc(Icons.directions_car_outlined, 'Permiso de Circulación', 'url_permiso_circulacion'),
+              doc(Icons.verified_user_outlined, 'Seguro SOAP', 'url_seguro_soap'),
+              doc(Icons.description_outlined, 'Padrón', 'url_padron'),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -384,12 +442,11 @@ class _ListaCamionesScreenState extends State<ListaCamionesScreen> {
               itemCount: _camionesPaginados.length,
               anchoMinimo: 340,
               maxColumnas: 3,
-              altoItem: 112,
               itemBuilder: (context, index) {
                 final item = _camionesPaginados[index];
                 final bool disp = item['disponible'] == true;
                 return EntityListCard(
-                  leading: const CardAvatar.icono(Icons.local_shipping_outlined),
+                      leading: const CardAvatar.icono(Icons.local_shipping_outlined),
                   titulo: item['patente'].toString(),
                   estado: EstadoBadge(
                     texto: disp ? 'Disponible' : 'No disponible',

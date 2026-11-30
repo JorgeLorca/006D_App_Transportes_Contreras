@@ -8,6 +8,8 @@ import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
 import '../../widgets/entity_list_card.dart';
 import '../../widgets/list_page_widgets.dart';
+import '../../widgets/detalle_dialog.dart';
+import '../../widgets/documento_viewer.dart';
 
 typedef TrabajadorItem = Map<String, dynamic>;
 
@@ -385,241 +387,22 @@ class _ListaTrabajadoresScreenState extends State<ListaTrabajadoresScreen> {
     _aplicarFiltrosYOrden();
   }
 
-  /// Resuelve la URL del documento desde el bucket "documentos_identidad"
-  Future<String?> _resolverUrlDocumento(String rawPath) async {
-    final limpia = rawPath.trim();
-    if (limpia.isEmpty || limpia.toLowerCase() == 'null') return null;
-    if (limpia.startsWith('http://') || limpia.startsWith('https://')) {
-      return limpia;
-    }
-
-    final storage = Supabase.instance.client.storage;
-    try {
-      return await storage.from(_bucketDocumentos).createSignedUrl(limpia, 3600);
-    } catch (_) {
-      return storage.from(_bucketDocumentos).getPublicUrl(limpia);
-    }
-  }
-
+  /// Abre el visor compartido de documentos de identidad.
   Future<void> _abrirModalDocumento({
     required String tituloDocumento,
     required String nombreConductor,
     required String rutConductor,
     required String? rutaArchivo,
-  }) async {
-    final rutaLimpia = (rutaArchivo ?? '').trim();
-
-    if (rutaLimpia.isEmpty || rutaLimpia.toLowerCase() == 'null') {
-      showDialog(
-        context: context,
-        builder: (alertCtx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: const Row(
-            children: [
-              Icon(Icons.image_not_supported_outlined, color: AppColors.warning, size: 22),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Documento no adjuntado',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'El trabajador $nombreConductor no tiene una fotografía adjuntada para: $tituloDocumento.',
-            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.of(alertCtx).pop(),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              child: const Text('Cerrar', style: TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final urlResuelta = await _resolverUrlDocumento(rutaLimpia);
-    if (!mounted) return;
-
-    if (urlResuelta == null || urlResuelta.isEmpty) {
-      showDialog(
-        context: context,
-        builder: (alertCtx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: const Row(
-            children: [
-              Icon(Icons.error_outline, color: Colors.red, size: 22),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'No se pudo obtener el archivo',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          content: const Text(
-            'No fue posible generar el enlace de visualización desde el almacenamiento.',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.of(alertCtx).pop(),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              child: const Text('Cerrar', style: TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    showDialog(
-      context: context,
-      builder: (imgCtx) {
-        final screenWidth = MediaQuery.of(imgCtx).size.width;
-        final isMobileModal = screenWidth < 600;
-
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          backgroundColor: Colors.white,
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: isMobileModal ? 12 : 24,
-            vertical: 24,
-          ),
-          child: Container(
-            width: 660,
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(imgCtx).size.height * 0.88,
-            ),
-            padding: EdgeInsets.all(isMobileModal ? 16 : 22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.badge_outlined, color: AppColors.primary, size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tituloDocumento,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '$nombreConductor • RUT: $rutConductor',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary, size: 20),
-                      tooltip: 'Cerrar',
-                      onPressed: () => Navigator.of(imgCtx).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Flexible(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: double.infinity,
-                      constraints: const BoxConstraints(minHeight: 240),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: InteractiveViewer(
-                        minScale: 0.8,
-                        maxScale: 4.0,
-                        child: Image.network(
-                          urlResuelta,
-                          fit: BoxFit.contain,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return SizedBox(
-                              height: 300,
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  value: loadingProgress.expectedTotalBytes != null
-                                      ? loadingProgress.cumulativeBytesLoaded /
-                                          loadingProgress.expectedTotalBytes!
-                                      : null,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            return const SizedBox(
-                              height: 240,
-                              child: Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(20.0),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.broken_image_outlined, color: Colors.white54, size: 42),
-                                      SizedBox(height: 10),
-                                      Text(
-                                        'No se pudo cargar la imagen del documento desde el servidor.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Deslice o pellizque para ampliar el documento',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  }) {
+    return mostrarVisorDocumento(
+      context,
+      titulo: tituloDocumento,
+      subtitulo: '$nombreConductor • RUT: $rutConductor',
+      mensajeSinArchivo:
+          'El trabajador $nombreConductor no tiene una fotografía adjuntada para: $tituloDocumento.',
+      rutaArchivo: rutaArchivo,
+      bucket: _bucketDocumentos,
+      icono: Icons.badge_outlined,
     );
   }
 
@@ -690,49 +473,96 @@ class _ListaTrabajadoresScreenState extends State<ListaTrabajadoresScreen> {
     final String rut = item['rut'].toString();
     final String estado = (item['estado'] ?? 'Inactivo').toString();
 
-    mostrarDetalleDialog(
+    Widget doc({
+      required IconData icono,
+      required String titulo,
+      required String tituloVisor,
+      required String clave,
+    }) {
+      final String ruta = (item[clave] ?? '').toString().trim();
+      final bool adjunto = ruta.isNotEmpty && ruta.toLowerCase() != 'null';
+      return DetalleDocumento(
+        icono: icono,
+        titulo: titulo,
+        estado: EstadoBadge(
+          texto: adjunto ? 'Adjunto' : 'Sin adjuntar',
+          tipo: adjunto ? EstadoTipo.ok : EstadoTipo.alerta,
+        ),
+        onVer: () => _abrirModalDocumento(
+          tituloDocumento: tituloVisor,
+          nombreConductor: nombre,
+          rutConductor: rut,
+          rutaArchivo: ruta,
+        ),
+      );
+    }
+
+    mostrarFichaDetalle(
       context,
-      icono: Icons.person_outline,
+      tema: DetalleTema.claro,
+      icono: Icons.person,
       titulo: nombre,
+      subtitulo: 'RUT: $rut',
+      marcaAgua: Icons.groups,
       estado: EstadoBadge(texto: estado, tipo: _tipoEstado(estado)),
-      filas: [
-        DetalleFila('RUT', rut),
-        DetalleFila('Teléfono', item['telefono'].toString()),
-        DetalleFila('Correo', item['email'].toString()),
-        DetalleFila('Último viaje', item['ultimo_viaje'].toString()),
+      secciones: [
+        DetalleSeccion(
+          icono: Icons.person,
+          titulo: 'Información Personal',
+          child: DetalleCampos(
+            columnas: 2,
+            campos: [
+              DetalleCampo(icono: Icons.person_outline, label: 'Nombre Completo', valor: nombre),
+              DetalleCampo(icono: Icons.badge_outlined, label: 'RUT', valor: rut),
+              DetalleCampo(
+                icono: Icons.calendar_today_outlined,
+                label: 'Fecha de Nacimiento',
+                valor: formatearFecha((item['fecha_nacimiento'] ?? '').toString()),
+              ),
+            ],
+          ),
+        ),
+        DetalleSeccion(
+          icono: Icons.mail_outline,
+          titulo: 'Información de Contacto',
+          child: DetalleCampos(
+            columnas: 2,
+            campos: [
+              DetalleCampo(
+                icono: Icons.mail_outline,
+                label: 'Correo Electrónico',
+                valor: item['email'].toString(),
+              ),
+              DetalleCampo(
+                icono: Icons.call_outlined,
+                label: 'Teléfono de Contacto',
+                valor: item['telefono'].toString(),
+              ),
+            ],
+          ),
+        ),
+        DetalleSeccion(
+          icono: Icons.description_outlined,
+          titulo: 'Documentación',
+          child: DetalleGrid(
+            columnas: 2,
+            children: [
+              doc(
+                icono: Icons.badge_outlined,
+                titulo: 'Carnet de Identidad',
+                tituloVisor: 'Cédula de Identidad',
+                clave: 'url_cedula_identidad',
+              ),
+              doc(
+                icono: Icons.directions_car_outlined,
+                titulo: 'Licencia de Conducir',
+                tituloVisor: 'Licencia de Conducir',
+                clave: 'url_licencia_conducir',
+              ),
+            ],
+          ),
+        ),
       ],
-      extra: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _abrirModalDocumento(
-                tituloDocumento: 'Cédula de Identidad',
-                nombreConductor: nombre,
-                rutConductor: rut,
-                rutaArchivo: (item['url_cedula_identidad'] ?? '').toString(),
-              );
-            },
-            icon: const Icon(Icons.badge_outlined, size: 16),
-            label: const Text('Carnet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _abrirModalDocumento(
-                tituloDocumento: 'Licencia de Conducir',
-                nombreConductor: nombre,
-                rutConductor: rut,
-                rutaArchivo: (item['url_licencia_conducir'] ?? '').toString(),
-              );
-            },
-            icon: const Icon(Icons.drive_eta_outlined, size: 16),
-            label: const Text('Licencia', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -821,7 +651,6 @@ class _ListaTrabajadoresScreenState extends State<ListaTrabajadoresScreen> {
               itemCount: _trabajadoresPaginados.length,
               anchoMinimo: 460,
               maxColumnas: 2,
-              altoItem: 112,
               itemBuilder: (context, index) {
                 final item = _trabajadoresPaginados[index];
                 final String estado = (item['estado'] ?? 'Inactivo').toString();

@@ -5,10 +5,10 @@ import '../../models/camion.dart';
 import '../../repositories/camiones_repository.dart';
 import '../../repositories/repository_exception.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/admin_shell.dart';
 import '../../widgets/document_upload_field.dart';
 import '../../widgets/form_section_card.dart';
 import '../../widgets/confirm_dialog.dart';
+import '../../widgets/modificar_form_layout.dart';
 
 import '../../utils/formato.dart';
 
@@ -167,6 +167,7 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
 
     final confirmado = await mostrarDialogoConfirmacion(
       context,
+      tema: FormTema.crear,
       titulo: 'Confirmar Registro de Camión',
       mensaje: 'Verifique los datos del vehículo antes de guardar.',
       resumen: {
@@ -215,374 +216,116 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double anchoPantalla = MediaQuery.of(context).size.width;
-    final bool esPantallaPequena = anchoPantalla < 750;
-
-    return AdminShell(
+    return CrearFormLayout(
+      formKey: _formKey,
       selectedIndex: 10,
-      showBackButton: true,
-      title: 'Gestión de Flota: Registro de Camión',
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(esPantallaPequena ? 16.0 : 24.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildInstruccionesBanner(),
-                  const SizedBox(height: 20),
-
-                  // Header con banner del vehículo y panel lateral de estado
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth > 860;
-                      final heroBanner = _buildHeroBanner();
-                      final sideCard = _buildSideCard();
-
-                      if (isWide) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 2, child: heroBanner),
-                            const SizedBox(width: 24),
-                            SizedBox(width: 320, child: sideCard),
-                          ],
-                        );
-                      }
-                      return Column(
-                        children: [
-                          heroBanner,
-                          const SizedBox(height: 20),
-                          sideCard,
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Información Técnica del Vehículo Responsiva
-                  FormSectionCard(
-                    icon: Icons.build_outlined,
-                    title: 'Información Técnica del Vehículo',
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final bool esEscritorio = constraints.maxWidth > 750;
-
-                        final campoMarca = LabeledTextField(
-                          label: 'Marca',
-                          controller: _marcaCtrl,
-                          hint: 'Ej: Volvo',
-                          icon: Icons.minor_crash_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        final campoModelo = LabeledTextField(
-                          label: 'Modelo',
-                          controller: _modeloCtrl,
-                          hint: 'Ej: FH16',
-                          icon: Icons.local_shipping_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        final campoTipo = LabeledTextField(
-                          label: 'Tipo de Camión',
-                          controller: _tipoCtrl,
-                          hint: 'Ej: Articulado',
-                          icon: Icons.category_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        final campoPatente = LabeledTextField(
-                          label: 'Patente (PPU)',
-                          controller: _patenteCtrl,
-                          hint: 'Ej: ABCD-12',
-                          icon: Icons.subtitles_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Ingresa la patente' : null,
-                        );
-
-                        final campoAnio = LabeledTextField(
-                          label: 'Año de Fabricación',
-                          controller: _anioCtrl,
-                          hint: 'aaaa',
-                          icon: Icons.calendar_today_outlined,
-                          readOnly: true,
-                          onTap: () => _seleccionarAnio(context),
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        if (esEscritorio) {
-                          // Vista PC: 3 columnas simétricas idénticas al diseño original
-                          return Column(
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: campoMarca),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: campoModelo),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: campoTipo),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: campoPatente),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: campoAnio),
-                                  const SizedBox(width: 16),
-                                  const Expanded(child: SizedBox()),
-                                ],
-                              ),
-                            ],
-                          );
-                        }
-
-                        // Vista Móvil: 1 campo por fila para evitar textos aplastados
-                        return Column(
-                          children: [
-                            campoMarca,
-                            const SizedBox(height: 14),
-                            campoModelo,
-                            const SizedBox(height: 14),
-                            campoTipo,
-                            const SizedBox(height: 14),
-                            campoPatente,
-                            const SizedBox(height: 14),
-                            campoAnio,
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Gestión de Documentación
-                  FormSectionCard(
-                    icon: Icons.folder_open_outlined,
-                    title: 'Gestión de Documentación',
-                    subtitle: 'Los conductores asignados podrán ver estos documentos en sus dispositivos.',
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isDesktop = constraints.maxWidth > 900;
-                        final docs = [
-                          _buildDocItem(
-                            title: 'Revisión Técnica',
-                            docKey: 'revision',
-                            dateCtrl: _revTecnicaFechaCtrl,
-                            onDateTap: () => _seleccionarFecha(context, _revTecnicaFechaCtrl, (d) => _vencRevision = d),
-                            onFileSelected: (f) => setState(() => _revisionFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Permiso de Circulación',
-                            docKey: 'permiso',
-                            dateCtrl: _permisoFechaCtrl,
-                            onDateTap: () => _seleccionarFecha(context, _permisoFechaCtrl, (d) => _vencPermiso = d),
-                            onFileSelected: (f) => setState(() => _permisoFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Seguro SOAP',
-                            docKey: 'soap',
-                            dateCtrl: _soapFechaCtrl,
-                            onDateTap: () => _seleccionarFecha(context, _soapFechaCtrl, (d) => _vencSoap = d),
-                            onFileSelected: (f) => setState(() => _soapFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Padrón',
-                            docKey: 'padron',
-                            dateCtrl: _padronFechaCtrl,
-                            onDateTap: () => _seleccionarFecha(context, _padronFechaCtrl, (d) => _vencPadron = d),
-                            onFileSelected: (f) => setState(() => _padronFile = f),
-                          ),
-                        ];
-
-                        if (isDesktop) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: docs.map((doc) => Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: doc,
-                              ),
-                            )).toList(),
-                          );
-                        }
-                        return Column(
-                          children: docs.map((doc) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: doc,
-                          )).toList(),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Bloque de Confirmación Final
-                  _buildBottomActionSection(),
-                ],
+      shellTitle: 'Gestión de Flota: Registro de Camión',
+      bannerIcon: Icons.local_shipping_outlined,
+      bannerWatermarkIcon: Icons.local_shipping_rounded,
+      bannerTitle: 'Registro de Camión',
+      bannerSubtitle: 'Ingrese los datos técnicos y legales del vehículo para su monitoreo y asignación de servicios.',
+      avisoMensaje: 'Asegúrese de que la patente y los documentos estén al día para la correcta '
+          'asignación de servicios logísticos.',
+      guardando: _guardando,
+      onGuardar: _guardar,
+      textoGuardar: 'GUARDAR CAMIÓN',
+      textoGuardando: 'GUARDANDO...',
+      secciones: [
+        TarjetaSeccionForm(
+          icon: Icons.build_outlined,
+          title: 'Información Técnica del Vehículo',
+          child: GrillaResponsiva(
+            columnas: 3,
+            anchoMinimo: 750,
+            espacioH: 16,
+            hijos: [
+              LabeledTextField(
+                label: 'Marca',
+                controller: _marcaCtrl,
+                hint: 'Ej: Volvo',
+                icon: Icons.minor_crash_outlined,
+                validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInstruccionesBanner() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.info_outline, color: AppColors.textSecondary, size: 20),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'INSTRUCCIONES DE REGISTRO',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppColors.textPrimary),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Ingrese los datos técnicos y legales del vehículo. Asegúrese de que la patente y los documentos estén al día para la correcta asignación de servicios logísticos.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeroBanner() {
-    return Container(
-      height: 200,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1E293B), Color(0xFF334155)],
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -10,
-            bottom: -20,
-            child: Icon(
-              Icons.local_shipping_rounded,
-              size: 160,
-              color: Colors.white.withOpacity(0.08),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration:
-                          BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.local_shipping, color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'DATOS GENERALES',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Actualice la información técnica base del vehículo para monitoreo en tiempo real.',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSideCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.verified_user_outlined, size: 20, color: AppColors.primary),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'VERIFICACIÓN DE REGISTRO',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.textPrimary),
-                ),
+              LabeledTextField(
+                label: 'Modelo',
+                controller: _modeloCtrl,
+                hint: 'Ej: FH16',
+                icon: Icons.local_shipping_outlined,
+                validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
+              ),
+              LabeledTextField(
+                label: 'Tipo de Camión',
+                controller: _tipoCtrl,
+                hint: 'Ej: Articulado',
+                icon: Icons.category_outlined,
+                validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
+              ),
+              LabeledTextField(
+                label: 'Patente (PPU)',
+                controller: _patenteCtrl,
+                hint: 'Ej: ABCD-12',
+                icon: Icons.subtitles_outlined,
+                validator: (v) => v == null || v.isEmpty ? 'Ingresa la patente' : null,
+              ),
+              LabeledTextField(
+                label: 'Año de Fabricación',
+                controller: _anioCtrl,
+                hint: 'aaaa',
+                icon: Icons.calendar_today_outlined,
+                readOnly: true,
+                onTap: () => _seleccionarAnio(context),
+                validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Todos los campos son obligatorios para el cumplimiento normativo de Transportes Contreras.',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+        TarjetaSeccionForm(
+          icon: Icons.folder_open_outlined,
+          title: 'Gestión de Documentación',
+          subtitle: 'Los conductores asignados podrán ver estos documentos en sus dispositivos.',
+          child: GrillaResponsiva(
+            columnas: 4,
+            anchoMinimo: 900,
+            espacioH: 14,
+            espacioV: 14,
+            hijos: [
+              _buildDocItem(
+                title: 'Revisión Técnica',
+                docKey: 'revision',
+                dateCtrl: _revTecnicaFechaCtrl,
+                onDateTap: () => _seleccionarFecha(context, _revTecnicaFechaCtrl, (d) => _vencRevision = d),
+                onFileSelected: (f) => setState(() => _revisionFile = f),
+              ),
+              _buildDocItem(
+                title: 'Permiso de Circulación',
+                docKey: 'permiso',
+                dateCtrl: _permisoFechaCtrl,
+                onDateTap: () => _seleccionarFecha(context, _permisoFechaCtrl, (d) => _vencPermiso = d),
+                onFileSelected: (f) => setState(() => _permisoFile = f),
+              ),
+              _buildDocItem(
+                title: 'Seguro SOAP',
+                docKey: 'soap',
+                dateCtrl: _soapFechaCtrl,
+                onDateTap: () => _seleccionarFecha(context, _soapFechaCtrl, (d) => _vencSoap = d),
+                onFileSelected: (f) => setState(() => _soapFile = f),
+              ),
+              _buildDocItem(
+                title: 'Padrón',
+                docKey: 'padron',
+                dateCtrl: _padronFechaCtrl,
+                onDateTap: () => _seleccionarFecha(context, _padronFechaCtrl, (d) => _vencPadron = d),
+                onFileSelected: (f) => setState(() => _padronFile = f),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: _guardando ? null : _guardar,
-            icon: _guardando
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.save_outlined, size: 16),
-            label: Text(_guardando ? 'GUARDANDO...' : 'GUARDAR CAMIÓN'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _guardando ? null : () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close, size: 16),
-            label: const Text('CANCELAR Y VOLVER'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-        ],
-      ),
+        ),
+        const NotaInformativa(
+          icon: Icons.verified_outlined,
+          texto: 'Al guardar estos datos, confirma que la información es verídica y que los documentos '
+              'adjuntos son legibles. El sistema auditará las fechas de vencimiento automáticamente.',
+        ),
+      ],
     );
   }
 
@@ -597,7 +340,7 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -605,8 +348,8 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
         children: [
           Text(
             title,
+            softWrap: true,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 14),
           LabeledTextField(
@@ -622,44 +365,6 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
             key: ValueKey('$docKey-$_formVersion'),
             label: 'Documento',
             onFileSelected: onFileSelected,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomActionSection() {
-    return Center(
-      child: Column(
-        children: [
-          const Icon(Icons.verified_outlined, color: AppColors.textSecondary, size: 28),
-          const SizedBox(height: 8),
-          const Text(
-            'REVISIÓN DE SEGURIDAD',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Al guardar estos datos, confirma que la información es verídica y que los\ndocumentos adjuntos son legibles. El sistema auditará las fechas de vencimiento automáticamente.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _guardando ? null : _guardar,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: _guardando
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Text('GUARDAR Y CONFIRMAR REGISTRO', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),

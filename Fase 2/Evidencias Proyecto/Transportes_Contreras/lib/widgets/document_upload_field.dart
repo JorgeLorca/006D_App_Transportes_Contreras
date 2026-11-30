@@ -45,6 +45,7 @@ class _DocumentUploadFieldState extends State<DocumentUploadField> {
   @override
   Widget build(BuildContext context) {
     final hasFile = _file != null;
+    final Color acento = FormTema.acentoDe(context); // naranja al editar, teal al crear
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,30 +82,39 @@ class _DocumentUploadFieldState extends State<DocumentUploadField> {
                         child: Image.memory(_preview!, height: 64, fit: BoxFit.cover),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        _file!.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          _file!.name,
+                          textAlign: TextAlign.center,
+                          softWrap: true,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
                       ),
                       TextButton.icon(
                         onPressed: _pickImage,
                         icon: const Icon(Icons.refresh, size: 16),
                         label: const Text('Cambiar archivo'),
+                        style: TextButton.styleFrom(foregroundColor: acento),
                       ),
                     ],
                   )
                 : Column(
                     children: [
-                      const Icon(Icons.file_upload_outlined, color: AppColors.textSecondary),
+                      Icon(Icons.file_upload_outlined, color: acento),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Sube una foto clara del documento',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'Sube una foto clara del documento',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         widget.helperText,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
                     ],

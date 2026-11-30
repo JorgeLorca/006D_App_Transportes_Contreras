@@ -91,6 +91,7 @@ class CardAvatar extends StatelessWidget {
 }
 
 /// Línea de información dentro de la tarjeta (con ícono opcional).
+/// El texto se muestra COMPLETO: si no cabe, baja a la línea siguiente.
 class CardInfoLine extends StatelessWidget {
   final String texto;
   final IconData? icono;
@@ -103,19 +104,22 @@ class CardInfoLine extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icono != null) ...[
-            Icon(icono, size: 14, color: AppColors.primary),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icono, size: 14, color: AppColors.primary),
+            ),
             const SizedBox(width: 6),
           ],
-          Flexible(
+          Expanded(
             child: Text(
               texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               style: TextStyle(
                 fontSize: 13,
+                height: 1.25,
                 fontWeight: destacado ? FontWeight.w600 : FontWeight.w500,
                 color: destacado ? const Color(0xFF334155) : AppColors.textSecondary,
               ),
@@ -166,6 +170,10 @@ class EntityListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Dentro de [EntityGrid] el ancho llega por herencia (LayoutBuilder no
+    // soporta altura automática). Fuera de la grilla se mide con LayoutBuilder.
+    final double? anchoCelda = _AnchoCelda.of(context);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -173,55 +181,84 @@ class EntityListCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: sombraTarjeta,
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          // En tarjetas angostas el estado baja debajo del título.
-          final bool compacto = c.maxWidth < 430;
+      child: anchoCelda != null
+          ? _cuerpo(anchoCelda - 32)
+          : LayoutBuilder(builder: (context, c) => _cuerpo(c.maxWidth)),
+    );
+  }
 
-          final Widget tituloTexto = Text(
-            titulo,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-          );
+  Widget _cuerpo(double ancho) {
+    // En tarjetas angostas el estado baja debajo del título.
+    final bool estadoAbajo = ancho < 430;
+    // En celulares muy angostos (≈320 px) los botones pasan a una fila inferior.
+    final bool apilar = ancho < 300;
 
-          return Row(
-            children: [
-              leading,
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: tituloTexto),
-                        if (estado != null && !compacto) ...[const SizedBox(width: 8), estado!],
-                      ],
-                    ),
-                    if (estado != null && compacto)
-                      Padding(padding: const EdgeInsets.only(top: 4, bottom: 1), child: estado!),
-                    ...detalles,
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(width: 1, height: 52, color: const Color(0xFFE2E8F0)),
-              const SizedBox(width: 10),
-              if (onVer != null) ...[
-                _BotonCuadrado(
-                  tooltip: tooltipVer,
-                  onTap: onVer!,
-                  child: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.textPrimary),
-                ),
-                const SizedBox(width: 6),
-              ],
-              if (acciones.isNotEmpty) _menu(),
-            ],
-          );
-        },
-      ),
+    // Título completo: nunca se corta con "...".
+    final Widget tituloTexto = Text(
+      titulo,
+      softWrap: true,
+      style: const TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+    );
+
+    final Widget contenido = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: tituloTexto),
+            if (estado != null && !estadoAbajo) ...[const SizedBox(width: 8), estado!],
+          ],
+        ),
+        if (estado != null && estadoAbajo)
+          Padding(padding: const EdgeInsets.only(top: 4, bottom: 1), child: estado!),
+        ...detalles,
+      ],
+    );
+
+    final Widget botones = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onVer != null) ...[
+          _BotonCuadrado(
+            tooltip: tooltipVer,
+            onTap: onVer!,
+            child: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.textPrimary),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (acciones.isNotEmpty) _menu(),
+      ],
+    );
+
+    if (apilar) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [leading, const SizedBox(width: 14), Expanded(child: contenido)],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: botones),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        leading,
+        const SizedBox(width: 14),
+        Expanded(child: contenido),
+        const SizedBox(width: 10),
+        Container(width: 1, height: 52, color: const Color(0xFFE2E8F0)),
+        const SizedBox(width: 10),
+        botones,
+      ],
     );
   }
 
@@ -292,14 +329,31 @@ class _BotonCuadrado extends StatelessWidget {
   }
 }
 
-/// Cuadrícula responsiva para [EntityListCard].
+/// Ancho real de la celda de [EntityGrid] (lo lee [EntityListCard]).
+class _AnchoCelda extends InheritedWidget {
+  final double ancho;
+
+  const _AnchoCelda({required this.ancho, required super.child});
+
+  static double? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AnchoCelda>()?.ancho;
+
+  @override
+  bool updateShouldNotify(_AnchoCelda old) => old.ancho != ancho;
+}
+
+/// Cuadrícula responsiva con ALTURA AUTOMÁTICA: cada fila toma la altura de su
+/// tarjeta más alta, así los textos largos se ven completos y no hay overflow.
 /// El número de columnas se calcula según el ancho disponible.
 class EntityGrid extends StatelessWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final double anchoMinimo;
   final int maxColumnas;
-  final double altoItem;
+
+  /// Ya no se usa (la altura es automática). Se mantiene solo para no romper
+  /// las pantallas que todavía lo pasan.
+  final double? altoItem;
 
   const EntityGrid({
     super.key,
@@ -307,27 +361,50 @@ class EntityGrid extends StatelessWidget {
     required this.itemBuilder,
     this.anchoMinimo = 360,
     this.maxColumnas = 3,
-    this.altoItem = 104,
+    this.altoItem,
   });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final int columnas = (c.maxWidth / anchoMinimo).floor().clamp(1, maxColumnas);
-        return GridView.builder(
-          shrinkWrap: true,
-          padding: EdgeInsets.zero,
-          clipBehavior: Clip.none,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: itemCount,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columnas,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 14,
-            mainAxisExtent: altoItem,
-          ),
-          itemBuilder: itemBuilder,
+        const double gapH = 16;
+        const double gapV = 14;
+        final int columnas = (c.maxWidth / anchoMinimo).floor().clamp(1, maxColumnas).toInt();
+        final double anchoCelda = (c.maxWidth - gapH * (columnas - 1)) / columnas;
+
+        final filas = <Widget>[];
+        for (int i = 0; i < itemCount; i += columnas) {
+          filas.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int j = 0; j < columnas; j++) ...[
+                    if (j > 0) const SizedBox(width: gapH),
+                    Expanded(
+                      child: i + j < itemCount
+                          ? _AnchoCelda(
+                              ancho: anchoCelda,
+                              child: Builder(builder: (ctx) => itemBuilder(ctx, i + j)),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < filas.length; i++) ...[
+              if (i > 0) const SizedBox(height: gapV),
+              filas[i],
+            ],
+          ],
         );
       },
     );

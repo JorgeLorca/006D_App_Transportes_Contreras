@@ -26,33 +26,39 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
 
   final _repo = AsistenciaRepository();
   final ScrollController _tablaScrollController = ScrollController();
+  final TextEditingController _busquedaCtrl = TextEditingController();
 
   List<RegistroAsistencia> _registros = [];
   bool _cargando = true;
   String? _error;
   int _pagina = 0;
 
-  // Filtros aplicados (los que realmente filtran la tabla).
+  // Filtros activos aplicados automáticamente.
   String _busqueda = '';
-  String _tipoAplicado = 'todos';
+  String _tipoSeleccionado = 'todos';
   DateTime _fechaSeleccionada = DateTime.now();
-
-  // Valores del formulario (se aplican al presionar "Buscar").
-  final TextEditingController _busquedaCtrl = TextEditingController();
-  String _tipoForm = 'todos';
-  DateTime _fechaForm = DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    _busquedaCtrl.addListener(_onBusquedaChanged);
     _cargar();
   }
 
   @override
   void dispose() {
+    _busquedaCtrl.removeListener(_onBusquedaChanged);
     _tablaScrollController.dispose();
     _busquedaCtrl.dispose();
     super.dispose();
+  }
+
+  void _onBusquedaChanged() {
+    if (_busqueda == _busquedaCtrl.text) return;
+    setState(() {
+      _busqueda = _busquedaCtrl.text;
+      _pagina = 0;
+    });
   }
 
   Future<void> _cargar() async {
@@ -79,14 +85,20 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
   }
 
   bool _mismoDia(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
+    final localA = a.toLocal();
+    final localB = b.toLocal();
+    return localA.year == localB.year &&
+        localA.month == localB.month &&
+        localA.day == localB.day;
   }
 
   List<RegistroAsistencia> get _filtrados {
     final texto = _normalizar(_busqueda.trim());
     return _registros.where((r) {
       if (!_mismoDia(r.horaEvento, _fechaSeleccionada)) return false;
-      if (_tipoAplicado != 'todos' && r.tipoEvento.toLowerCase() != _tipoAplicado) return false;
+      if (_tipoSeleccionado != 'todos' && r.tipoEvento.toLowerCase() != _tipoSeleccionado) {
+        return false;
+      }
       if (texto.isNotEmpty) {
         return _normalizar(r.conductorNombre).contains(texto) ||
             _normalizar(r.conductorRut).contains(texto);
@@ -99,7 +111,7 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
     final now = DateTime.now();
     final elegida = await showDatePicker(
       context: context,
-      initialDate: _fechaForm,
+      initialDate: _fechaSeleccionada,
       firstDate: DateTime(2024),
       lastDate: DateTime(now.year + 2),
       helpText: 'Seleccionar día de asistencia',
@@ -107,44 +119,53 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
       confirmText: 'ACEPTAR',
       locale: const Locale('es', 'CL'),
     );
-    if (elegida != null) setState(() => _fechaForm = elegida);
-  }
-
-  void _aplicarFiltros() {
-    setState(() {
-      _fechaSeleccionada = _fechaForm;
-      _busqueda = _busquedaCtrl.text;
-      _tipoAplicado = _tipoForm;
-      _pagina = 0;
-    });
+    if (elegida != null && mounted) {
+      setState(() {
+        _fechaSeleccionada = elegida;
+        _pagina = 0;
+      });
+    }
   }
 
   void _limpiarFiltros() {
     final hoy = DateTime.now();
     _busquedaCtrl.clear();
     setState(() {
-      _fechaForm = hoy;
       _fechaSeleccionada = hoy;
-      _tipoForm = 'todos';
-      _tipoAplicado = 'todos';
+      _tipoSeleccionado = 'todos';
       _busqueda = '';
       _pagina = 0;
     });
   }
 
   String _rotuloDe(DateTime fecha) {
-    final fechaFmt = '${_dos(fecha.day)}/${_dos(fecha.month)}/${fecha.year}';
-    return _mismoDia(fecha, DateTime.now()) ? 'Hoy ($fechaFmt)' : fechaFmt;
+    final local = fecha.toLocal();
+    final fechaFmt = '${_dos(local.day)}/${_dos(local.month)}/${local.year}';
+    return _mismoDia(local, DateTime.now()) ? 'Hoy ($fechaFmt)' : fechaFmt;
   }
 
   String get _rotuloFecha => _rotuloDe(_fechaSeleccionada);
 
-  static String _normalizar(String s) =>
-      s.toLowerCase().replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u').replaceAll('ñ', 'n');
+  static String _normalizar(String s) => s
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u')
+      .replaceAll('ñ', 'n');
 
   static String _dos(int n) => n.toString().padLeft(2, '0');
-  static String _fecha(DateTime d) => '${_dos(d.day)}-${_dos(d.month)}-${d.year}';
-  static String _hora(DateTime d) => '${_dos(d.hour)}:${_dos(d.minute)}';
+
+  static String _fecha(DateTime d) {
+    final local = d.toLocal();
+    return '${_dos(local.day)}-${_dos(local.month)}-${local.year}';
+  }
+
+  static String _hora(DateTime d) {
+    final local = d.toLocal();
+    return '${_dos(local.hour)}:${_dos(local.minute)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +215,10 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(texto, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+        Text(
+          texto,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        ),
         const SizedBox(height: 8),
         campo,
       ],
@@ -211,7 +235,7 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
     final fecha = _etiqueta(
       'Fecha',
       InkWell(
-        onTap: _seleccionarFecha,
+        onTap: _cargando ? null : _seleccionarFecha,
         borderRadius: BorderRadius.circular(10),
         child: Container(
           height: 44,
@@ -223,7 +247,7 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  _rotuloDe(_fechaForm),
+                  _rotuloDe(_fechaSeleccionada),
                   style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
                 ),
               ),
@@ -241,16 +265,22 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
         decoration: _campoDeco,
         child: TextField(
           controller: _busquedaCtrl,
-          onSubmitted: (_) => _aplicarFiltros(),
           textAlignVertical: TextAlignVertical.center,
           style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Buscar por rut o nombre...',
-            hintStyle: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            prefixIcon: Icon(Icons.person_outline, size: 20, color: AppColors.textPrimary),
+            hintStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            prefixIcon: const Icon(Icons.person_outline, size: 20, color: AppColors.textPrimary),
+            suffixIcon: _busqueda.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                    onPressed: () => _busquedaCtrl.clear(),
+                    tooltip: 'Borrar texto',
+                  ),
             border: InputBorder.none,
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
       ),
@@ -264,7 +294,7 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
         decoration: _campoDeco,
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
-            value: _tipoForm,
+            value: _tipoSeleccionado,
             isExpanded: true,
             icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: AppColors.textPrimary),
             style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
@@ -274,29 +304,25 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
               DropdownMenuItem(value: 'entrada', child: _ItemTipo(Icons.login, 'Entrada')),
               DropdownMenuItem(value: 'salida', child: _ItemTipo(Icons.logout, 'Salida')),
             ],
-            onChanged: (v) => setState(() => _tipoForm = v ?? 'todos'),
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() {
+                _tipoSeleccionado = v;
+                _pagina = 0;
+              });
+            },
           ),
         ),
-      ),
-    );
-
-    final botonBuscar = ElevatedButton.icon(
-      onPressed: _cargando ? null : _aplicarFiltros,
-      icon: const Icon(Icons.search, size: 18, color: Colors.white),
-      label: const Text('Buscar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        elevation: 0,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
     );
 
     final botonLimpiar = OutlinedButton.icon(
       onPressed: _limpiarFiltros,
       icon: const Icon(Icons.refresh, size: 18, color: AppColors.textPrimary),
-      label: const Text('Limpiar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+      label: const Text(
+        'Limpiar',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+      ),
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,
         minimumSize: const Size(0, 44),
@@ -313,73 +339,69 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: sombraTarjeta,
       ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth > 900) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth > 900) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(flex: 4, child: fecha),
+                const SizedBox(width: 20),
+                Expanded(flex: 5, child: busqueda),
+                const SizedBox(width: 20),
+                Expanded(flex: 4, child: tipo),
+                const SizedBox(width: 20),
+                botonLimpiar,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 4, child: fecha),
-              const SizedBox(width: 20),
-              Expanded(flex: 5, child: busqueda),
-              const SizedBox(width: 20),
-              Expanded(flex: 4, child: tipo),
-              const SizedBox(width: 20),
-              botonBuscar,
-              const SizedBox(width: 12),
+              fecha,
+              const SizedBox(height: 16),
+              busqueda,
+              const SizedBox(height: 16),
+              tipo,
+              const SizedBox(height: 20),
               botonLimpiar,
             ],
           );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            fecha,
-            const SizedBox(height: 16),
-            busqueda,
-            const SizedBox(height: 16),
-            tipo,
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child: botonBuscar),
-                const SizedBox(width: 12),
-                Expanded(child: botonLimpiar),
-              ],
-            ),
-          ],
-        );
-      }),
+        },
+      ),
     );
   }
 
   Widget _buildMetricas(int registros, int conductores) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final ancho = constraints.maxWidth > 700 ? (constraints.maxWidth - 16) / 2 : double.infinity;
-      return Wrap(
-        spacing: 16,
-        runSpacing: 16,
-        children: [
-          SizedBox(
-            width: ancho,
-            child: StatCard(
-              label: 'Registros del día',
-              value: '$registros',
-              icon: Icons.history,
-              iconColor: AppColors.primary,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ancho = constraints.maxWidth > 700 ? (constraints.maxWidth - 16) / 2 : double.infinity;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            SizedBox(
+              width: ancho,
+              child: StatCard(
+                label: 'Registros del día',
+                value: '$registros',
+                icon: Icons.history,
+                iconColor: AppColors.primary,
+              ),
             ),
-          ),
-          SizedBox(
-            width: ancho,
-            child: StatCard(
-              label: 'Conductores con registro',
-              value: '$conductores',
-              icon: Icons.groups_outlined,
-              iconColor: AppColors.success,
+            SizedBox(
+              width: ancho,
+              child: StatCard(
+                label: 'Conductores con registro',
+                value: '$conductores',
+                icon: Icons.groups_outlined,
+                iconColor: AppColors.success,
+              ),
             ),
-          ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 
   // ----------------------------------------------------------------- tabla
@@ -476,7 +498,12 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
   Widget _celda(int i, Widget hijo) => Expanded(flex: _flex[i], child: hijo);
 
   Widget _buildCabecera() {
-    const estilo = TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.textSecondary);
+    const estilo = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.6,
+      color: AppColors.textSecondary,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
@@ -597,6 +624,7 @@ class _MonitoreoAsistenciaScreenState extends State<MonitoreoAsistenciaScreen> {
     );
   }
 }
+
 class _ItemTipo extends StatelessWidget {
   final IconData icono;
   final String texto;

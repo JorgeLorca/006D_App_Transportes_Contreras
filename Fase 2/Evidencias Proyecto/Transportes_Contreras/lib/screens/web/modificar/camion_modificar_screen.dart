@@ -5,12 +5,10 @@ import '../../../models/camion.dart';
 import '../../../repositories/camiones_repository.dart';
 import '../../../repositories/repository_exception.dart';
 import '../../../theme/app_colors.dart';
-import '../../../widgets/admin_shell.dart';
-import '../../../widgets/confirm_dialog.dart';
-import '../../../widgets/document_upload_field.dart';
-import '../../../widgets/form_section_card.dart';
-
 import '../../../utils/formato.dart';
+import '../../../widgets/modificar_form_layout.dart';
+import '../../../widgets/confirm_dialog.dart';
+import '../../../widgets/form_section_card.dart';
 
 /// Screen dedicada a **modificar** un camión ya existente de la flota de
 /// Transportes Contreras.
@@ -35,7 +33,8 @@ class _CamionModificarScreenState extends State<CamionModificarScreen> {
   final _repo = CamionesRepository();
 
   late bool _disponible =
-      widget.camion.estado.toLowerCase() == 'disponible' || widget.camion.estado.toLowerCase() == 'activo';
+      widget.camion.estado.toLowerCase() == 'disponible' ||
+      widget.camion.estado.toLowerCase() == 'activo';
 
   XFile? _revisionFile;
   XFile? _permisoFile;
@@ -159,307 +158,99 @@ class _CamionModificarScreenState extends State<CamionModificarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double anchoPantalla = MediaQuery.of(context).size.width;
-    final bool esPantallaPequena = anchoPantalla < 750;
+    final campoMarca = LabeledTextField(
+      label: 'Marca',
+      controller: _marcaCtrl,
+      hint: 'Ej: Volvo',
+      icon: Icons.apartment_outlined,
+      validator: (v) => v == null || v.trim().isEmpty ? 'Requerido' : null,
+    );
+    final campoModelo = LabeledTextField(
+      label: 'Modelo',
+      controller: _modeloCtrl,
+      hint: 'Ej: FH16',
+      icon: Icons.local_shipping_outlined,
+      validator: (v) => v == null || v.trim().isEmpty ? 'Requerido' : null,
+    );
+    final campoPatente = LabeledTextField(
+      label: 'Patente (PPU)',
+      controller: _patenteCtrl,
+      icon: Icons.credit_card_outlined,
+      readOnly: true,
+      helperText: 'La patente no se puede modificar.',
+    );
+    final campoAnio = LabeledTextField(
+      label: 'Año de Fabricación',
+      controller: _anioCtrl,
+      hint: 'aaaa',
+      icon: Icons.calendar_today_outlined,
+      readOnly: true,
+      onTap: () => _seleccionarAnio(context),
+      validator: (v) => v == null || v.trim().isEmpty ? 'Requerido' : null,
+    );
 
-    return AdminShell(
+    return ModificarFormLayout(
+      formKey: _formKey,
       selectedIndex: 10,
-      showBackButton: true,
-      title: 'Gestión de Flota: Modificar Camión',
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(esPantallaPequena ? 16.0 : 24.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildAvisoEdicion(),
-                  const SizedBox(height: 20),
-
-                  // Información Técnica del Vehículo Responsiva
-                  FormSectionCard(
-                    icon: Icons.build_outlined,
-                    title: 'Información Técnica del Vehículo',
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final bool dosColumnas = constraints.maxWidth > 650;
-
-                        final campoMarca = LabeledTextField(
-                          label: 'Marca',
-                          controller: _marcaCtrl,
-                          hint: 'Ej: Volvo',
-                          icon: Icons.minor_crash_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        final campoModelo = LabeledTextField(
-                          label: 'Modelo',
-                          controller: _modeloCtrl,
-                          hint: 'Ej: FH16',
-                          icon: Icons.local_shipping_outlined,
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        final campoPatente = LabeledTextField(
-                          label: 'Patente (PPU)',
-                          controller: _patenteCtrl,
-                          icon: Icons.subtitles_outlined,
-                          readOnly: true,
-                          helperText: 'La patente no se puede modificar.',
-                        );
-
-                        final campoAnio = LabeledTextField(
-                          label: 'Año de Fabricación',
-                          controller: _anioCtrl,
-                          hint: 'aaaa',
-                          icon: Icons.calendar_today_outlined,
-                          readOnly: true,
-                          onTap: () => _seleccionarAnio(context),
-                          validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
-                        );
-
-                        if (dosColumnas) {
-                          return Column(
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: campoMarca),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: campoModelo),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: campoPatente),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: campoAnio),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              _buildSwitchDisponible(),
-                            ],
-                          );
-                        }
-
-                        // Vista Móvil: 1 campo por fila sin aplastamiento
-                        return Column(
-                          children: [
-                            campoMarca,
-                            const SizedBox(height: 16),
-                            campoModelo,
-                            const SizedBox(height: 16),
-                            campoPatente,
-                            const SizedBox(height: 16),
-                            campoAnio,
-                            const SizedBox(height: 16),
-                            _buildSwitchDisponible(),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Gestión de Documentación
-                  FormSectionCard(
-                    icon: Icons.folder_open_outlined,
-                    title: 'Gestión de Documentación',
-                    subtitle: 'Opcional: solo si quieres reemplazar alguno de los documentos actuales.',
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isDesktop = constraints.maxWidth > 900;
-                        final docs = [
-                          _buildDocItem(
-                            title: 'Revisión Técnica',
-                            cargado: widget.camion.urlRevisionTecnica != null,
-                            onFileSelected: (f) => setState(() => _revisionFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Permiso de Circulación',
-                            cargado: widget.camion.urlPermisoCirculacion != null,
-                            onFileSelected: (f) => setState(() => _permisoFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Seguro SOAP',
-                            cargado: widget.camion.urlSeguroSoap != null,
-                            onFileSelected: (f) => setState(() => _soapFile = f),
-                          ),
-                          _buildDocItem(
-                            title: 'Padrón',
-                            cargado: widget.camion.urlPadron != null,
-                            onFileSelected: (f) => setState(() => _padronFile = f),
-                          ),
-                        ];
-
-                        if (isDesktop) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: docs
-                                .map((doc) => Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                                        child: doc,
-                                      ),
-                                    ))
-                                .toList(),
-                          );
-                        }
-                        return Column(
-                          children: docs
-                              .map((doc) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: doc,
-                                  ))
-                              .toList(),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Botón de Actualizar (sin botón cancelar redundante)
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _guardando ? null : _actualizar,
-                      icon: _guardando
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.save_outlined, size: 18),
-                      label: Text(_guardando ? 'ACTUALIZANDO...' : 'ACTUALIZAR CAMIÓN'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAvisoEdicion() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.infoBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.infoBorder),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.edit_outlined, color: AppColors.primary, size: 20),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'EDICIÓN DE REGISTRO',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppColors.textPrimary),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Estás modificando un camión existente. La patente no se puede cambiar.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSwitchDisponible() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            _disponible ? Icons.check_circle_outline : Icons.block_outlined,
-            size: 18,
-            color: _disponible ? AppColors.success : AppColors.textSecondary,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text('Disponible para asignación', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          ),
-          Switch(
-            value: _disponible,
-            activeColor: AppColors.success,
-            onChanged: (v) => setState(() => _disponible = v),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDocItem({
-    required String title,
-    required bool cargado,
-    required ValueChanged<XFile> onFileSelected,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          Row(
+      shellTitle: 'Gestión de Flota: Modificar Camión',
+      bannerIcon: Icons.local_shipping_outlined,
+      bannerWatermarkIcon: Icons.local_shipping_rounded,
+      bannerTitle: 'Modificar Camión',
+      bannerSubtitle: 'Actualiza la información del camión en el sistema.',
+      avisoMensaje: 'Estás modificando un camión existente. La patente no se puede cambiar.',
+      guardando: _guardando,
+      onGuardar: _actualizar,
+      textoGuardar: 'GUARDAR CAMIÓN',
+      secciones: [
+        TarjetaSeccionForm(
+          icon: Icons.build_outlined,
+          title: 'Información Técnica del Vehículo',
+          child: Column(
             children: [
-              Icon(
-                cargado ? Icons.check_circle : Icons.radio_button_unchecked,
-                size: 14,
-                color: cargado ? AppColors.success : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  cargado ? 'Documento ya cargado' : 'Sin documento cargado',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
+              GrillaResponsiva(hijos: [campoMarca, campoModelo, campoPatente, campoAnio]),
+              const SizedBox(height: 18),
+              SwitchTarjeta(
+                label: 'Disponible para asignación',
+                value: _disponible,
+                onChanged: (v) => setState(() => _disponible = v),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          DocumentUploadField(
-            label: 'Reemplazar documento',
-            onFileSelected: onFileSelected,
+        ),
+        TarjetaSeccionForm(
+          icon: Icons.folder_open_outlined,
+          title: 'Gestión de Documentación',
+          subtitle: 'Opcional: solo si quieres reemplazar alguno de los documentos actuales.',
+          child: GrillaResponsiva(
+            columnas: 4,
+            anchoMinimo: 900,
+            espacioH: 14,
+            espacioV: 14,
+            hijos: [
+              DocumentoReemplazoCard(
+                title: 'Revisión Técnica',
+                cargado: widget.camion.urlRevisionTecnica != null,
+                onFileSelected: (f) => setState(() => _revisionFile = f),
+              ),
+              DocumentoReemplazoCard(
+                title: 'Permiso de Circulación',
+                cargado: widget.camion.urlPermisoCirculacion != null,
+                onFileSelected: (f) => setState(() => _permisoFile = f),
+              ),
+              DocumentoReemplazoCard(
+                title: 'Seguro SOAP',
+                cargado: widget.camion.urlSeguroSoap != null,
+                onFileSelected: (f) => setState(() => _soapFile = f),
+              ),
+              DocumentoReemplazoCard(
+                title: 'Padrón',
+                cargado: widget.camion.urlPadron != null,
+                onFileSelected: (f) => setState(() => _padronFile = f),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

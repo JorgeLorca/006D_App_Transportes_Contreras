@@ -15,6 +15,9 @@ Future<bool> mostrarDialogoConfirmacion(
   String textoConfirmar = 'CONFIRMAR Y GUARDAR',
   String textoCancelar = 'REVISAR',
   IconData icono = Icons.help_outline,
+
+  /// Color del diálogo: naranja al editar (por defecto) y verde azulado al crear.
+  FormTema tema = FormTema.editar,
 }) async {
   final confirmado = await showDialog<bool>(
     context: context,
@@ -26,6 +29,7 @@ Future<bool> mostrarDialogoConfirmacion(
       textoConfirmar: textoConfirmar,
       textoCancelar: textoCancelar,
       icono: icono,
+      tema: tema,
     ),
   );
   return confirmado ?? false;
@@ -39,6 +43,7 @@ class _DialogoConfirmacion extends StatelessWidget {
     required this.textoConfirmar,
     required this.textoCancelar,
     required this.icono,
+    required this.tema,
   });
 
   final String titulo;
@@ -47,6 +52,7 @@ class _DialogoConfirmacion extends StatelessWidget {
   final String textoConfirmar;
   final String textoCancelar;
   final IconData icono;
+  final FormTema tema;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +79,7 @@ class _DialogoConfirmacion extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(icono, color: AppColors.primary),
+                      child: Icon(icono, color: tema.acento),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -153,7 +159,7 @@ class _DialogoConfirmacion extends StatelessWidget {
                     ElevatedButton(
                       onPressed: () => Navigator.of(context).pop(true),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: tema.acentoOscuro,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 0.3),

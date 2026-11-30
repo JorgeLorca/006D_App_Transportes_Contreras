@@ -5,9 +5,8 @@ import '../../../models/trabajador.dart';
 import '../../../repositories/repository_exception.dart';
 import '../../../repositories/trabajadores_repository.dart';
 import '../../../theme/app_colors.dart';
-import '../../../widgets/admin_shell.dart';
+import '../../../widgets/modificar_form_layout.dart';
 import '../../../widgets/confirm_dialog.dart';
-import '../../../widgets/document_upload_field.dart';
 import '../../../widgets/form_section_card.dart';
 
 import '../../../utils/formato.dart';
@@ -164,89 +163,36 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double anchoPantalla = MediaQuery.of(context).size.width;
-    final bool esPantallaPequena = anchoPantalla < 750;
-
-    return AdminShell(
+    return ModificarFormLayout(
+      formKey: _formKey,
       selectedIndex: 12,
-      showBackButton: true,
-      title: 'Modificar Trabajador',
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(esPantallaPequena ? 16.0 : 24.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth > 860;
-
-                  final formColumn = _buildFormColumn(constraints.maxWidth);
-                  final sideColumn = _buildSideColumn();
-
-                  if (isWide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 2, child: formColumn),
-                        const SizedBox(width: 24),
-                        SizedBox(width: 340, child: sideColumn),
-                      ],
-                    );
-                  }
-                  return Column(
-                    children: [
-                      formColumn,
-                      const SizedBox(height: 24),
-                      sideColumn,
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
+      shellTitle: 'Modificar Trabajador',
+      bannerIcon: Icons.badge_outlined,
+      bannerWatermarkIcon: Icons.badge_rounded,
+      bannerTitle: 'Modificar Trabajador',
+      bannerSubtitle: 'Actualice los datos personales, de contacto y la documentación del conductor.',
+      avisoMensaje: 'Estás modificando un trabajador existente. El RUT no se puede cambiar.',
+      guardando: _guardando,
+      onGuardar: _actualizar,
+      textoGuardar: 'ACTUALIZAR TRABAJADOR',
+      textoGuardando: 'ACTUALIZANDO...',
+      secciones: [
+        ColumnasFlex(
+          flexIzquierda: 2,
+          anchoDerechaFijo: 340,
+          espacio: 24,
+          izquierda: _buildFormColumn(),
+          derecha: _buildSideColumn(),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildFormColumn(double contenedorWidth) {
-    final bool dosColumnas = contenedorWidth > 620;
-
+  Widget _buildFormColumn() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Icon(Icons.edit_outlined, color: AppColors.textPrimary),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Edición de Trabajador',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                  Text('Los cambios se guardan sobre el mismo registro existente.',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
-        // 1. Nombre e identificación
-        FormSectionCard(
+        TarjetaSeccionForm(
           icon: Icons.person_outline,
           title: 'Nombre y identificación',
           child: Column(
@@ -259,77 +205,22 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
                 validator: _validarNombre,
               ),
               const SizedBox(height: 16),
-
-              if (dosColumnas)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCampoRut()),
-                    const SizedBox(width: 16),
-                    Expanded(child: _buildCampoFechaNacimiento()),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    _buildCampoRut(),
-                    const SizedBox(height: 16),
-                    _buildCampoFechaNacimiento(),
-                  ],
-                ),
+              GrillaResponsiva(
+                anchoMinimo: 620,
+                espacioH: 16,
+                hijos: [_buildCampoRut(), _buildCampoFechaNacimiento()],
+              ),
             ],
           ),
         ),
         const SizedBox(height: 20),
-
-        // 2. Información de contacto
-        FormSectionCard(
+        TarjetaSeccionForm(
           icon: Icons.mail_outline,
           title: 'Información de contacto',
-          child: Column(
-            children: [
-              if (dosColumnas)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCampoCorreo()),
-                    const SizedBox(width: 16),
-                    Expanded(child: _buildCampoTelefono()),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    _buildCampoCorreo(),
-                    const SizedBox(height: 16),
-                    _buildCampoTelefono(),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-
-        // Botón Actualizar a todo el ancho (sin botón redundante de volver)
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _guardando ? null : _actualizar,
-            icon: _guardando
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.save_outlined, size: 18),
-            label: Text(_guardando ? 'ACTUALIZANDO...' : 'ACTUALIZAR TRABAJADOR'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
+          child: GrillaResponsiva(
+            anchoMinimo: 620,
+            espacioH: 16,
+            hijos: [_buildCampoCorreo(), _buildCampoTelefono()],
           ),
         ),
       ],
@@ -383,24 +274,6 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: BoxDecoration(
-            color: AppColors.infoBg,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.edit_outlined, size: 16, color: AppColors.primary),
-              SizedBox(width: 6),
-              Text('Editando registro existente',
-                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 12)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: AppColors.surface,
@@ -426,29 +299,21 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        FormSectionCard(
+        TarjetaSeccionForm(
           icon: Icons.description_outlined,
           title: 'Documentación',
           subtitle: 'Opcional: solo si quieres reemplazarlos',
           child: Column(
             children: [
-              _buildEstadoDocumentoActual(
-                etiqueta: 'Carnet de identidad',
+              DocumentoReemplazoCard(
+                title: 'Carnet de identidad',
                 cargado: widget.trabajador.urlCedulaIdentidad != null,
-              ),
-              const SizedBox(height: 8),
-              DocumentUploadField(
-                label: 'Reemplazar carnet de identidad',
                 onFileSelected: (f) => setState(() => _carnetFile = f),
               ),
-              const SizedBox(height: 16),
-              _buildEstadoDocumentoActual(
-                etiqueta: 'Licencia de conducir',
+              const SizedBox(height: 14),
+              DocumentoReemplazoCard(
+                title: 'Licencia de conducir',
                 cargado: widget.trabajador.urlLicenciaConducir != null,
-              ),
-              const SizedBox(height: 8),
-              DocumentUploadField(
-                label: 'Reemplazar licencia de conducir',
                 onFileSelected: (f) => setState(() => _licenciaFile = f),
               ),
               const SizedBox(height: 12),
@@ -467,25 +332,6 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
                 ],
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEstadoDocumentoActual({required String etiqueta, required bool cargado}) {
-    return Row(
-      children: [
-        Icon(
-          cargado ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 14,
-          color: cargado ? AppColors.success : AppColors.textSecondary,
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            '$etiqueta: ${cargado ? 'ya cargado' : 'sin documento'}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ),
       ],

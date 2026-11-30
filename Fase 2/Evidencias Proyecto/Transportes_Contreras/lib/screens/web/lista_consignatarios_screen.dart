@@ -4,6 +4,8 @@ import '../../models/consignatario.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
+import '../../widgets/entity_list_card.dart';
+import '../../widgets/detalle_dialog.dart';
 import 'consignatario_form_screen.dart';
 import 'modificar/consignatario_modificar_screen.dart';
 
@@ -310,22 +312,11 @@ class _ListaConsignatariosScreenState extends State<ListaConsignatariosScreen> {
           else if (_consignatarios.isEmpty)
             _buildCartelSinRegistros()
           else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final int columnas = constraints.maxWidth > 850 ? 2 : 1;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _consignatariosPaginados.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columnas,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 14,
-                    mainAxisExtent: 82,
-                  ),
-                  itemBuilder: (context, index) => _buildTarjeta(_consignatariosPaginados[index]),
-                );
-              },
+            EntityGrid(
+              itemCount: _consignatariosPaginados.length,
+              anchoMinimo: 440,
+              maxColumnas: 2,
+              itemBuilder: (context, index) => _buildTarjeta(_consignatariosPaginados[index]),
             ),
           const SizedBox(height: 24),
 
@@ -391,85 +382,59 @@ class _ListaConsignatariosScreenState extends State<ListaConsignatariosScreen> {
   // ------------------------------------------------------------ tarjeta
 
   Widget _buildTarjeta(Map<String, dynamic> item) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: sombraTarjeta,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: const BoxDecoration(color: Color(0xFFEEF1F7), shape: BoxShape.circle),
-            child: const Icon(Icons.apartment_rounded, color: Color(0xFF334155), size: 24),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  item['nombre'],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    const Icon(Icons.place_outlined, size: 14, color: AppColors.textSecondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        item['direccion'],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 20, color: Color(0xFF64748B)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            onSelected: (accion) {
-              if (accion == 'modificar') _abrirFormularioEdicion(item);
-              if (accion == 'eliminar') _eliminarConsignatario(item);
-            },
-            itemBuilder: (ctx) => const [
-              PopupMenuItem(
-                value: 'modificar',
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_outlined, size: 16, color: AppColors.primary),
-                    SizedBox(width: 8),
-                    Text('Modificar Consignatario',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.primary, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+    return EntityListCard(
+      leading: const CardAvatar.icono(Icons.apartment_rounded),
+      titulo: item['nombre'].toString(),
+      detalles: [
+        CardInfoLine(icono: Icons.place_outlined, texto: item['direccion'].toString()),
+      ],
+      tooltipVer: 'Ver consignatario',
+      onVer: () => _verDetalle(item),
+      acciones: [
+        EntityCardAction(
+          label: 'Modificar Consignatario',
+          icono: Icons.edit_outlined,
+          onTap: () => _abrirFormularioEdicion(item),
+        ),
+        EntityCardAction(
+          label: 'Eliminar Consignatario',
+          icono: Icons.delete_outline,
+          destructiva: true,
+          onTap: () => _eliminarConsignatario(item),
+        ),
+      ],
+    );
+  }
+
+  void _verDetalle(Map<String, dynamic> item) {
+    final String nombre = item['nombre'].toString();
+
+    mostrarFichaDetalle(
+      context,
+      tema: DetalleTema.naranja,
+      icono: Icons.apartment_rounded,
+      titulo: nombre,
+      subtitulo: 'Consignatario',
+      marcaAgua: Icons.apartment_rounded,
+      secciones: [
+        DetalleSeccion(
+          icono: Icons.apartment_rounded,
+          titulo: 'Datos del Consignatario',
+          child: DetalleCampos(
+            columnas: 2,
+            campos: [
+              DetalleCampo(icono: Icons.apartment_rounded, label: 'Nombre Empresa', valor: nombre),
+              DetalleCampo(
+                icono: Icons.place_outlined,
+                label: 'Dirección (Calle y Número)',
+                valor: item['calle'].toString(),
               ),
-              PopupMenuItem(
-                value: 'eliminar',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline, size: 16, color: Colors.red),
-                    SizedBox(width: 8),
-                    Text('Eliminar Consignatario',
-                        style: TextStyle(fontSize: 12.5, color: Colors.red, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
+              DetalleCampo(icono: Icons.public, label: 'Región', valor: item['region'].toString()),
+              DetalleCampo(icono: Icons.location_city_outlined, label: 'Comuna', valor: item['comuna'].toString()),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

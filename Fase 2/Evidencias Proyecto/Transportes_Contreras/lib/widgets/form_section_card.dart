@@ -199,7 +199,7 @@ class LabeledTextField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+              borderSide: BorderSide(color: FormTema.acentoDe(context), width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
@@ -314,12 +314,12 @@ class LabeledPhoneField extends StatelessWidget {
                       ),
                       borderSide: BorderSide(color: AppColors.border),
                     ),
-                    focusedBorder: const OutlineInputBorder(
-                      borderRadius: BorderRadius.only(
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: const BorderRadius.only(
                         topRight: Radius.circular(8),
                         bottomRight: Radius.circular(8),
                       ),
-                      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+                      borderSide: BorderSide(color: FormTema.acentoDe(context), width: 1.5),
                     ),
                     errorBorder: const OutlineInputBorder(
                       borderRadius: BorderRadius.only(
@@ -476,7 +476,7 @@ class LabeledCurrencyField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+              borderSide: BorderSide(color: FormTema.acentoDe(context), width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
@@ -573,7 +573,7 @@ class LabeledDropdownField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+              borderSide: BorderSide(color: FormTema.acentoDe(context), width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
