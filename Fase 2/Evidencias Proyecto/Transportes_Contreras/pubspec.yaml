@@ -78,6 +78,7 @@ flutter:
     - assets/images/camiones_oficina.jpg
     - assets/images/fondo_admin.jpg
     - assets/images/icon/TC-icon.png
+    - assets/images/logo_transportes_contreras.png   # <- el nuevo, solo para el PDF
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
