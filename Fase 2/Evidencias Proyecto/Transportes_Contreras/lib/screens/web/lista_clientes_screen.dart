@@ -6,7 +6,8 @@ import 'cliente_form_screen.dart';
 import 'modificar/cliente_modificar_screen.dart';
 import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
-import '../../widgets/entity_list_card.dart';
+import '../../widgets/app_alert.dart';
+import '../../widgets/listas/entity_list_card.dart';
 import '../../widgets/detalle_dialog.dart';
 
 typedef ClienteItem = Map<String, dynamic>;
@@ -392,7 +393,7 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
         query = Supabase.instance.client.from('clientes').delete().eq('nombre_empresa', cliente['nombre']);
       }
 
-      final resultado = await query.select();
+      await query.select();
 
       if (mounted) {
         setState(() {
@@ -403,19 +404,18 @@ class _ListaClientesScreenState extends State<ListaClientesScreen> {
           }
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(resultado.isNotEmpty
-                ? 'Cliente ${cliente['nombre']} eliminado de Supabase.'
-                : 'Cliente removido de la vista.'),
-            backgroundColor: AppColors.textPrimary,
-          ),
+        AppAlert.eliminado(
+          context,
+          titulo: 'Cliente eliminado',
+          mensaje: 'El cliente fue eliminado correctamente.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: Colors.red),
+        AppAlert.error(
+          context,
+          titulo: 'No se pudo eliminar el cliente',
+          mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
         );
       }
     }

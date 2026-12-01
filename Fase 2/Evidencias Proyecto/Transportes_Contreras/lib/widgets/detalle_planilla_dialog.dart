@@ -227,8 +227,7 @@ class _DetallePlanillaDialogState extends State<_DetallePlanillaDialog> {
           Expanded(
             child: Text(
               'Planilla Detallada en Pantalla - ${p.conductorNombre}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               style: TextStyle(
                 fontSize: compacto ? 15 : 18,
                 fontWeight: FontWeight.w800,
@@ -410,8 +409,7 @@ class _DetallePlanillaDialogState extends State<_DetallePlanillaDialog> {
               children: [
                 Text(
                   etiqueta,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                   style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,

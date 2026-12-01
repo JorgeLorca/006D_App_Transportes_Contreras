@@ -6,10 +6,17 @@ import '../../repositories/repository_exception.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formato.dart';
 import '../../widgets/admin_shell.dart';
+import '../../widgets/animated_dialog.dart';
+import '../../widgets/app_alert.dart';
 import '../../widgets/cartola_historica_tab.dart';
-import '../../widgets/paginacion_tabla.dart';
+import '../../widgets/listas/entity_list_card.dart' show EstadoTipo;
+import '../../widgets/listas/lista_controles.dart';
+import '../../widgets/listas/metrica_card.dart';
+import '../../widgets/page_hero_banner.dart';
+import '../../widgets/listas/page_tabs.dart';
+import '../../widgets/listas/paginacion_tabla.dart';
 import '../../widgets/revision_combustible_dialog.dart';
-import '../../widgets/stat_card.dart';
+import '../../widgets/listas/tabla_lista.dart';
 
 /// Lista de registros de combustible que llenan los conductores en terreno
 /// (desde la app móvil), para que la administración los revise.
@@ -19,6 +26,10 @@ import '../../widgets/stat_card.dart';
 /// estado y la paginación (10 por página) se aplican en pantalla, por eso las
 /// tarjetas de arriba reflejan todos los resultados filtrados y no solo la
 /// página visible.
+///
+/// El diseño se arma con widgets compartidos ([PageTabs], [BarraFiltrosLista],
+/// [MetricasFila], [TablaLista], [PaginacionTabla]) para que otras pantallas
+/// de listado (ej. planillas) se vean y se comporten igual.
 class ListaRegistrosCombustibleScreen extends StatefulWidget {
   const ListaRegistrosCombustibleScreen({super.key});
 
@@ -34,11 +45,15 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
 
   static const _meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-  /// Ancho relativo de las columnas de la tabla:
-  /// conductor, odómetro, litros, costo total, fecha, estado, acción.
-  static const _flex = [4, 2, 2, 2, 3, 2, 2];
-
-  static const _estiloDato = TextStyle(fontSize: 13, color: AppColors.textPrimary);
+  static const _columnas = [
+    TablaColumna('CONDUCTOR', flex: 4),
+    TablaColumna('ODÓMETRO', flex: 2),
+    TablaColumna('LITROS', flex: 2),
+    TablaColumna('COSTO TOTAL', flex: 2),
+    TablaColumna('FECHA Y HORA', flex: 3),
+    TablaColumna('ESTADO', flex: 2),
+    TablaColumna('ACCIÓN', flex: 2),
+  ];
 
   final _repo = RegistrosCombustibleRepository();
 
@@ -122,11 +137,11 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
 
   static String _litros(double l) => l == l.roundToDouble() ? _miles(l) : l.toStringAsFixed(1).replaceAll('.', ',');
 
-  static String _fechaCorta(DateTime d) => '${d.day.toString().padLeft(2, '0')} ${_meses[d.month - 1]} ${d.year}';
+  static String _dos(int n) => n.toString().padLeft(2, '0');
 
-  static String _fechaHora(DateTime d) {
-    return '${_fechaCorta(d)}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-  }
+  static String _fechaCorta(DateTime d) => '${_dos(d.day)} ${_meses[d.month - 1]} ${d.year}';
+
+  static String _hora(DateTime d) => '${_dos(d.hour)}:${_dos(d.minute)}';
 
   String get _rotuloRango {
     final r = _rango;
@@ -159,7 +174,7 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
 
   Future<void> _abrirFiltroEstado() async {
     const todos = '__todos__';
-    final seleccion = await showDialog<String>(
+    final seleccion = await mostrarDialogoAnimado<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text(
@@ -202,28 +217,21 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
   Future<void> _gestionar(RegistroCombustible r) async {
     final resultado = await mostrarDialogoRevisionCombustible(context, registro: r, repo: _repo);
     if (resultado == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Registro ${resultado == 'aprobado' ? 'aprobado' : 'rechazado'} correctamente.')),
-    );
+    final aprobado = resultado == 'aprobado';
+    if (aprobado) {
+      AppAlert.exito(
+        context,
+        titulo: 'Registro aprobado exitosamente',
+        mensaje: 'El registro de combustible quedó aprobado.',
+      );
+    } else {
+      AppAlert.eliminado(
+        context,
+        titulo: 'Registro rechazado exitosamente',
+        mensaje: 'El registro de combustible quedó rechazado.',
+      );
+    }
     await _cargar();
-  }
-
-  Widget _botonGestionar(RegistroCombustible r) {
-    return ElevatedButton(
-      onPressed: () => _gestionar(r),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: const Text(
-        'GESTIONAR',
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3),
-      ),
-    );
   }
 
   // ----------------------------------------------------------------- build
@@ -233,11 +241,8 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
     final filtrados = _filtrados;
     final totalLitros = filtrados.fold<double>(0, (suma, r) => suma + r.litros);
     final pendientes = filtrados.where((r) => r.estadoRevision.toLowerCase() == _estadoPendiente).length;
-
-    final totalPaginas = filtrados.isEmpty ? 1 : (filtrados.length / _registrosPorPagina).ceil();
-    // Si al filtrar o refrescar quedan menos páginas, se vuelve a la última.
-    final pagina = _pagina >= totalPaginas ? totalPaginas - 1 : _pagina;
-    final visibles = filtrados.skip(pagina * _registrosPorPagina).take(_registrosPorPagina).toList();
+    final pag = paginar(filtrados, _pagina, _registrosPorPagina);
+    final bool pantallaPequena = MediaQuery.of(context).size.width < 750;
 
     return AdminShell(
       selectedIndex: 15, // "Gestión Administrativa > Registros de Combustible"
@@ -245,29 +250,74 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
       subtitle: 'Revise las cargas de combustible reportadas por los conductores.',
       eyebrowIcon: Icons.local_gas_station_outlined,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        padding: EdgeInsets.symmetric(horizontal: pantallaPequena ? 16 : 32, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildEncabezado(),
+            const PageHeroBanner(
+              icon: Icons.local_gas_station_outlined,
+              watermarkIcon: Icons.local_shipping_rounded,
+              title: 'Registros de Combustible',
+              subtitle: 'Control y seguimiento de carga de combustible.',
+            ),
             const SizedBox(height: 20),
-            _buildTabs(),
-            const SizedBox(height: 24),
+            PageTabs(
+              items: const [
+                PageTabItem(label: 'Registros de combustible', icon: Icons.local_gas_station_outlined),
+                PageTabItem(label: 'Cartola histórica', icon: Icons.history),
+              ],
+              selected: _tabActual,
+              onChanged: (i) => setState(() => _tabActual = i),
+            ),
+            const SizedBox(height: 22),
             if (_tabActual == 0) ...[
-              _buildControles(),
+              BarraFiltrosLista(
+                periodo: SelectorPeriodo(
+                  rotulo: _rotuloRango,
+                  onTap: _seleccionarRango,
+                  activo: _rango != null,
+                  onLimpiar: () => setState(() {
+                    _rango = null;
+                    _pagina = 0;
+                  }),
+                ),
+                hintBusqueda: 'Buscar conductor...',
+                onBusqueda: (v) => setState(() {
+                  _busqueda = v;
+                  _pagina = 0;
+                }),
+                onFiltros: _abrirFiltroEstado,
+                filtrosActivos: _estadoFiltro != null ? 1 : 0,
+              ),
               if (_estadoFiltro != null) ...[
                 const SizedBox(height: 12),
                 _buildChipFiltroActivo(),
               ],
-              const SizedBox(height: 24),
-              _buildMetricas(filtrados.length, totalLitros, pendientes),
-              const SizedBox(height: 24),
-              _buildTabla(
-                visibles: visibles,
-                total: filtrados.length,
-                pagina: pagina,
-                totalPaginas: totalPaginas,
+              const SizedBox(height: 22),
+              MetricasFila(
+                children: [
+                  MetricaCard(
+                    label: 'Total registros',
+                    value: '${filtrados.length}',
+                    icon: Icons.local_gas_station_outlined,
+                    color: AppColors.primary,
+                  ),
+                  MetricaCard(
+                    label: 'Litros totales',
+                    value: '${_litros(totalLitros)} L',
+                    icon: Icons.water_drop_outlined,
+                    color: PageHeroBanner.navyClaro,
+                  ),
+                  MetricaCard(
+                    label: 'Pendientes de revisión',
+                    value: '$pendientes',
+                    icon: Icons.pending_actions_outlined,
+                    color: AppColors.warning,
+                  ),
+                ],
               ),
+              const SizedBox(height: 22),
+              _buildTabla(pag, filtrados.length),
               const SizedBox(height: 24),
               _buildAvisoRevision(),
             ] else
@@ -275,217 +325,6 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildEncabezado() {
-    return Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const Icon(Icons.local_gas_station_outlined, color: AppColors.primary),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Text(
-            'Registros de Combustible',
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Refrescar registros',
-          icon: const Icon(Icons.refresh, size: 20, color: AppColors.textSecondary),
-          onPressed: _cargando ? null : _cargar,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTabs() {
-    const tabs = ['Registros de combustible', 'Cartola histórica'];
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < tabs.length; i++)
-              InkWell(
-                onTap: () => setState(() => _tabActual = i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: _tabActual == i ? AppColors.primary : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    tabs[i],
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: _tabActual == i ? FontWeight.w700 : FontWeight.w500,
-                      color: _tabActual == i ? AppColors.primary : AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildControles() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final ancho = constraints.maxWidth > 900;
-
-        final periodo = _buildSelectorPeriodo();
-        final busqueda = _buildBusquedaConFiltro();
-
-        if (ancho) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              periodo,
-              const SizedBox(width: 16),
-              Expanded(child: busqueda),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            periodo,
-            const SizedBox(height: 12),
-            busqueda,
-          ],
-        );
-      },
-    );
-  }
-
-  /// Buscador de conductor + botón de filtros, ambos con el mismo alto (42).
-  Widget _buildBusquedaConFiltro() {
-    OutlineInputBorder borde(Color color) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: color),
-        );
-
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 42,
-            child: TextField(
-              onChanged: (v) => setState(() {
-                _busqueda = v;
-                _pagina = 0;
-              }),
-              textAlignVertical: TextAlignVertical.center,
-              style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Buscar conductor...',
-                hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
-                prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textSecondary),
-                filled: true,
-                fillColor: Colors.white,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                border: borde(AppColors.border),
-                enabledBorder: borde(AppColors.border),
-                focusedBorder: borde(AppColors.primary),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          onPressed: _abrirFiltroEstado,
-          icon: const Icon(Icons.tune, size: 16),
-          label: const Text('Filtros Avanzados', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: AppColors.border),
-            minimumSize: const Size(0, 42),
-            maximumSize: const Size(double.infinity, 42),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSelectorPeriodo() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'PERÍODO',
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          onTap: _seleccionarRango,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  _rotuloRango,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                if (_rango != null) ...[
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => setState(() {
-                      _rango = null;
-                      _pagina = 0;
-                    }),
-                    borderRadius: BorderRadius.circular(10),
-                    child: const Padding(
-                      padding: EdgeInsets.all(2),
-                      child: Icon(Icons.close, size: 14, color: AppColors.textSecondary),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -509,156 +348,46 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
     );
   }
 
-  Widget _buildMetricas(int total, double litros, int pendientes) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final anchoTarjeta = constraints.maxWidth > 900 ? (constraints.maxWidth - 32) / 3 : double.infinity;
-
-        return Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            SizedBox(
-              width: anchoTarjeta,
-              child: StatCard(
-                label: 'Total registros',
-                value: '$total',
-                icon: Icons.receipt_long_outlined,
-                iconColor: AppColors.primary,
-              ),
-            ),
-            SizedBox(
-              width: anchoTarjeta,
-              child: StatCard(
-                label: 'Litros totales',
-                value: '${_litros(litros)} L',
-                icon: Icons.local_gas_station_outlined,
-                iconColor: AppColors.success,
-              ),
-            ),
-            SizedBox(
-              width: anchoTarjeta,
-              child: StatCard(
-                label: 'Pendientes de revisión',
-                value: '$pendientes',
-                icon: Icons.error_outline,
-                iconColor: AppColors.warning,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildTabla({
-    required List<RegistroCombustible> visibles,
-    required int total,
-    required int pagina,
-    required int totalPaginas,
-  }) {
-    final Widget cuerpo;
-    if (_cargando) {
-      cuerpo = const Padding(
-        padding: EdgeInsets.symmetric(vertical: 56),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 3)),
-      );
-    } else if (_error != null) {
-      cuerpo = _buildError();
-    } else if (total == 0) {
-      cuerpo = _buildVacio(hayRegistros: _registros.isNotEmpty);
-    } else {
-      cuerpo = Column(
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 820) return _buildTablaAncha(visibles);
-              return _buildListaAngosta(visibles);
-            },
-          ),
-          PaginacionTabla(
-            total: total,
-            pagina: pagina,
-            porPagina: _registrosPorPagina,
-            onCambiarPagina: (p) => setState(() => _pagina = p),
-          ),
-        ],
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            color: AppColors.surfaceMuted,
-            child: Row(
-              children: [
-                const Text(
-                  'Listado de Registros',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    '$total ${total == 1 ? 'registro' : 'registros'}',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          cuerpo,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.red.shade200),
+  Widget _buildTabla(PaginaResultado<RegistroCombustible> pag, int total) {
+    return TablaLista<RegistroCombustible>(
+      titulo: 'Listado de Registros',
+      icono: Icons.list_alt_outlined,
+      conteo: '$total ${total == 1 ? 'registro' : 'registros'}',
+      columnas: _columnas,
+      filas: pag.visibles,
+      cargando: _cargando,
+      error: _error,
+      onReintentar: _cargando ? null : _cargar,
+      acciones: [
+        IconButton(
+          tooltip: 'Refrescar registros',
+          icon: const Icon(Icons.refresh, size: 20, color: AppColors.textSecondary),
+          onPressed: _cargando ? null : _cargar,
         ),
-        child: Row(
-          children: [
-            Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(_error!, style: TextStyle(color: Colors.red.shade700, fontSize: 13)),
-            ),
-            TextButton(
-              onPressed: _cargando ? null : _cargar,
-              child: const Text('REINTENTAR'),
-            ),
-          ],
-        ),
+      ],
+      vacio: _buildVacio(hayRegistros: _registros.isNotEmpty),
+      pie: PaginacionTabla(
+        total: total,
+        pagina: pag.pagina,
+        porPagina: _registrosPorPagina,
+        onCambiarPagina: (p) => setState(() => _pagina = p),
       ),
+      celdas: (r) => [
+        _buildConductor(r.conductorEtiqueta),
+        Text('${_miles(r.odometro)} km', style: EstiloTabla.dato),
+        Text('${_litros(r.litros)} L', style: EstiloTabla.dato),
+        Text(formatearClp(r.costoTotal), style: EstiloTabla.datoFuerte),
+        _buildFecha(r.registradoEn),
+        EstadoPill.tipo(_etiquetaEstado(r.estadoRevision), _tipoEstado(r.estadoRevision)),
+        _botonGestionar(r),
+      ],
+      tarjetaAngosta: _buildTarjetaAngosta,
     );
   }
 
   Widget _buildVacio({required bool hayRegistros}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
       child: Center(
         child: Column(
           children: [
@@ -672,6 +401,7 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
               hayRegistros
                   ? 'No hay registros con los filtros seleccionados.'
                   : 'Aún no hay registros de combustible.',
+              textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ],
@@ -680,121 +410,79 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
     );
   }
 
-  Widget _celda(int columna, Widget hijo) => Expanded(flex: _flex[columna], child: hijo);
-
-  Widget _buildTablaAncha(List<RegistroCombustible> visibles) {
-    const estiloCabecera = TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 0.6,
-      color: AppColors.textSecondary,
-    );
-
-    return Column(
+  /// Avatar + nombre completo (si es largo baja a otra línea, nunca se corta).
+  Widget _buildConductor(String nombre) {
+    return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: Row(
-            children: [
-              _celda(0, const Text('CONDUCTOR', style: estiloCabecera)),
-              _celda(1, const Text('ODÓMETRO', style: estiloCabecera)),
-              _celda(2, const Text('LITROS', style: estiloCabecera)),
-              _celda(3, const Text('COSTO TOTAL', style: estiloCabecera)),
-              _celda(4, const Text('FECHA', style: estiloCabecera)),
-              _celda(5, const Text('ESTADO', style: estiloCabecera)),
-              _celda(6, const Text('ACCIÓN', style: estiloCabecera)),
-            ],
+        AvatarIniciales(nombre),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            nombre,
+            softWrap: true,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
           ),
         ),
-        for (final r in visibles)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: Row(
-              children: [
-                _celda(0, _buildConductor(r.conductorEtiqueta)),
-                _celda(1, Text('${_miles(r.odometro)} km', style: _estiloDato)),
-                _celda(2, Text('${_litros(r.litros)} L', style: _estiloDato)),
-                _celda(
-                  3,
-                  Text(
-                    formatearClp(r.costoTotal),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  ),
-                ),
-                _celda(
-                  4,
-                  Row(
-                    children: [
-                      const Icon(Icons.schedule, size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          _fechaHora(r.registradoEn),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _celda(5, Align(alignment: Alignment.centerLeft, child: _EstadoBadge(r.estadoRevision))),
-                _celda(
-                  6,
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: _botonGestionar(r),
-                  ),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
 
-  /// Versión para pantallas angostas: cada registro es un bloque apilado.
-  Widget _buildListaAngosta(List<RegistroCombustible> visibles) {
-    return Column(
+  /// Fecha en una línea y hora en la siguiente, con ícono de calendario.
+  Widget _buildFecha(DateTime d) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final r in visibles)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: _buildConductor(r.conductorEtiqueta)),
-                    const SizedBox(width: 8),
-                    _EstadoBadge(r.estadoRevision),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    _datoCompacto(Icons.speed_outlined, '${_miles(r.odometro)} km'),
-                    _datoCompacto(Icons.local_gas_station_outlined, '${_litros(r.litros)} L'),
-                    _datoCompacto(Icons.payments_outlined, formatearClp(r.costoTotal)),
-                    _datoCompacto(Icons.schedule, _fechaHora(r.registradoEn)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _botonGestionar(r),
-              ],
-            ),
-          ),
+        const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.textSecondary),
+        const SizedBox(width: 9),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_fechaCorta(d), style: EstiloTabla.datoFuerte),
+            Text(_hora(d), style: EstiloTabla.datoSecundario),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _botonGestionar(RegistroCombustible r, {bool completo = false}) {
+    final boton = ElevatedButton.icon(
+      onPressed: () => _gestionar(r),
+      icon: const Icon(Icons.settings_outlined, size: 16),
+      label: const Text('Gestionar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+    return completo ? SizedBox(width: double.infinity, child: boton) : boton;
+  }
+
+  /// Versión para pantallas angostas: cada registro es un bloque apilado.
+  Widget _buildTarjetaAngosta(RegistroCombustible r) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildConductor(r.conductorEtiqueta),
+        const SizedBox(height: 8),
+        EstadoPill.tipo(_etiquetaEstado(r.estadoRevision), _tipoEstado(r.estadoRevision)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 16,
+          runSpacing: 6,
+          children: [
+            _datoCompacto(Icons.speed_outlined, '${_miles(r.odometro)} km'),
+            _datoCompacto(Icons.local_gas_station_outlined, '${_litros(r.litros)} L'),
+            _datoCompacto(Icons.payments_outlined, formatearClp(r.costoTotal)),
+            _datoCompacto(Icons.schedule, '${_fechaCorta(r.registradoEn)}, ${_hora(r.registradoEn)}'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _botonGestionar(r, completo: true),
       ],
     );
   }
@@ -806,29 +494,6 @@ class _ListaRegistrosCombustibleScreenState extends State<ListaRegistrosCombusti
         Icon(icono, size: 14, color: AppColors.textSecondary),
         const SizedBox(width: 5),
         Text(texto, style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary)),
-      ],
-    );
-  }
-
-  Widget _buildConductor(String nombre) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: AppColors.surfaceMuted,
-          child: Text(
-            _iniciales(nombre),
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textSecondary),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            nombre,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-          ),
-        ),
       ],
     );
   }
@@ -884,52 +549,20 @@ String _etiquetaEstado(String estado) {
   return e[0].toUpperCase() + e.substring(1).toLowerCase();
 }
 
-String _iniciales(String nombre) {
-  final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-  if (partes.isEmpty) return '?';
-  if (partes.length == 1) return partes.first[0].toUpperCase();
-  return (partes[0][0] + partes[1][0]).toUpperCase();
-}
-
-/// Pastilla de color con el estado de revisión del registro.
-class _EstadoBadge extends StatelessWidget {
-  const _EstadoBadge(this.estado);
-
-  final String estado;
-
-  @override
-  Widget build(BuildContext context) {
-    Color fondo;
-    Color texto;
-    switch (estado.trim().toLowerCase()) {
-      case 'pendiente':
-        fondo = AppColors.warning.withOpacity(0.15);
-        texto = AppColors.warning;
-        break;
-      case 'aprobado':
-      case 'aprobada':
-        fondo = AppColors.successBg;
-        texto = AppColors.success;
-        break;
-      case 'observado':
-      case 'observada':
-      case 'rechazado':
-      case 'rechazada':
-        fondo = const Color(0xFFFEE2E2);
-        texto = Colors.red.shade700;
-        break;
-      default: // estado que todavía no tiene color propio
-        fondo = AppColors.surfaceMuted;
-        texto = AppColors.textSecondary;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(12)),
-      child: Text(
-        _etiquetaEstado(estado).toUpperCase(),
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: texto),
-      ),
-    );
+/// Color de la pastilla según el estado de revisión.
+EstadoTipo _tipoEstado(String estado) {
+  switch (estado.trim().toLowerCase()) {
+    case 'pendiente':
+      return EstadoTipo.alerta;
+    case 'aprobado':
+    case 'aprobada':
+      return EstadoTipo.ok;
+    case 'observado':
+    case 'observada':
+    case 'rechazado':
+    case 'rechazada':
+      return EstadoTipo.peligro;
+    default: // estado que todavía no tiene color propio
+      return EstadoTipo.neutro;
   }
 }

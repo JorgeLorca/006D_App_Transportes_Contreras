@@ -7,10 +7,13 @@ import '../../repositories/clientes_repository.dart';
 import '../../repositories/repository_exception.dart';
 import '../../repositories/ubicaciones_repository.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/clp_input_formatter.dart';
 import '../../utils/formato.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/form_section_card.dart';
 import '../../widgets/modificar_form_layout.dart';
+
+import '../../widgets/app_alert.dart';
 
 /// Formulario de alta de un cliente (socio logístico) para el panel admin
 /// web de Transportes Contreras.
@@ -138,13 +141,38 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
 
   String? _validarMonto(String? v) {
     if (v == null || v.trim().isEmpty) return 'Ingresa un monto';
-    final monto = double.tryParse(v.trim());
+    final monto = ClpInputFormatter.aDouble(v);
     if (monto == null || monto < 0) return 'Monto inválido';
     return null;
   }
 
+  /// Campos obligatorios vacíos, en el orden en que aparecen en el formulario.
+  List<String> _camposFaltantes() {
+    final faltantes = <String>[];
+    if (_nombreEmpresaCtrl.text.trim().isEmpty) faltantes.add('Nombre de la empresa');
+    if (_contactoCtrl.text.trim().isEmpty) faltantes.add('Contacto responsable');
+    if (_telefonoCtrl.text.trim().isEmpty) faltantes.add('Teléfono de contacto');
+    if (_direccionCtrl.text.trim().isEmpty) faltantes.add('Dirección');
+    if (_selectedRegionId == null) faltantes.add('Región');
+    if (_selectedComunaId == null) faltantes.add('Comuna');
+    if (_valorViajeCtrl.text.trim().isEmpty) faltantes.add('Valor viaje estándar');
+    if (_tarifaNocturnaCtrl.text.trim().isEmpty) faltantes.add('Tarifa nocturna / recargo');
+    if (_peonetaCtrl.text.trim().isEmpty) faltantes.add('Peoneta');
+    if (_valorViajeRamplaCtrl.text.trim().isEmpty) faltantes.add('Valor viaje rampla');
+    if (_tarifaNocturnaRamplaCtrl.text.trim().isEmpty) faltantes.add('Tarifa nocturna rampla');
+    if (_peonetaRamplaCtrl.text.trim().isEmpty) faltantes.add('Peoneta rampla');
+    return faltantes;
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
+
+    final faltantes = _camposFaltantes();
+    if (faltantes.isNotEmpty) {
+      _formKey.currentState!.validate(); // marca en rojo los campos vacíos
+      await AppAlert.faltanDatos(context, campos: faltantes);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final cliente = Cliente(
@@ -154,12 +182,12 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       direccion: capitalizarTexto(_direccionCtrl.text),
       comunaId: _selectedComunaId!,
       regionId: _selectedRegionId!,
-      valorViajeCamion: double.parse(_valorViajeCtrl.text.trim()),
-      tarifaNocturnaCamion: double.parse(_tarifaNocturnaCtrl.text.trim()),
-      valorPeonetaCamion: double.parse(_peonetaCtrl.text.trim()),
-      valorViajeRampla: double.parse(_valorViajeRamplaCtrl.text.trim()),
-      tarifaNocturnaRampla: double.parse(_tarifaNocturnaRamplaCtrl.text.trim()),
-      valorPeonetaRampla: double.parse(_peonetaRamplaCtrl.text.trim()),
+      valorViajeCamion: ClpInputFormatter.aDouble(_valorViajeCtrl.text)!,
+      tarifaNocturnaCamion: ClpInputFormatter.aDouble(_tarifaNocturnaCtrl.text)!,
+      valorPeonetaCamion: ClpInputFormatter.aDouble(_peonetaCtrl.text)!,
+      valorViajeRampla: ClpInputFormatter.aDouble(_valorViajeRamplaCtrl.text)!,
+      tarifaNocturnaRampla: ClpInputFormatter.aDouble(_tarifaNocturnaRamplaCtrl.text)!,
+      valorPeonetaRampla: ClpInputFormatter.aDouble(_peonetaRamplaCtrl.text)!,
     );
 
     final regionNombre = _regiones
@@ -198,15 +226,22 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       await _repo.crear(cliente);
       if (!mounted) return;
       widget.onGuardar?.call(cliente);
-      _mostrarMensaje('Cliente "${cliente.nombreEmpresa}" creado correctamente', AppColors.success);
+      AppAlert.exito(
+        context,
+        titulo: 'Cliente registrado exitosamente',
+        mensaje: 'El cliente "${cliente.nombreEmpresa}" fue agregado correctamente.',
+      );
       _limpiarFormulario();
     } on RepositoryException catch (e) {
       if (!mounted) return;
-      _mostrarMensaje(e.mensaje, Colors.red.shade700);
+      AppAlert.error(context, titulo: 'No se pudo guardar el cliente', mensaje: e.mensaje);
     } catch (_) {
       if (!mounted) return;
-      _mostrarMensaje('No se pudo guardar el cliente. Revisa tu conexión e inténtalo de nuevo.',
-          Colors.red.shade700);
+      AppAlert.error(
+        context,
+        titulo: 'No se pudo guardar el cliente',
+        mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
+      );
     } finally {
       if (mounted) setState(() => _guardando = false);
     }

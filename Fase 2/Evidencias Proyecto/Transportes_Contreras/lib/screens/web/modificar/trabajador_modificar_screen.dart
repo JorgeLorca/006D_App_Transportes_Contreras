@@ -6,6 +6,7 @@ import '../../../repositories/repository_exception.dart';
 import '../../../repositories/trabajadores_repository.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/modificar_form_layout.dart';
+import '../../../widgets/app_alert.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/form_section_card.dart';
 
@@ -136,9 +137,10 @@ class _TrabajadorModificarScreenState extends State<TrabajadorModificarScreen> {
       await _repo.actualizar(trabajadorActualizado, carnet: _carnetFile, licencia: _licenciaFile);
       if (!mounted) return;
       widget.onActualizar?.call(trabajadorActualizado);
-      _mostrarMensaje(
-        'Trabajador "${trabajadorActualizado.nombreCompleto}" actualizado correctamente',
-        AppColors.success,
+      AppAlert.exito(
+        context,
+        titulo: 'Trabajador actualizado exitosamente',
+        mensaje: 'Los datos de ${trabajadorActualizado.nombreCompleto} fueron guardados.',
       );
       Navigator.of(context).pop(true);
     } on RepositoryException catch (e) {

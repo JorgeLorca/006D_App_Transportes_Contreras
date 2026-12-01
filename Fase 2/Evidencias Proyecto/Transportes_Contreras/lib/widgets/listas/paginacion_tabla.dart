@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../../theme/app_colors.dart';
 
 /// Barra de paginación reutilizable para las tablas del panel admin:
 /// "Mostrando 1–10 de 17 resultados" + flechas y números de página.
@@ -27,6 +27,8 @@ class PaginacionTabla extends StatelessWidget {
 
   final ValueChanged<int> onCambiarPagina;
 
+  static const TextStyle _negrita = TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary);
+
   int get _totalPaginas => total == 0 ? 1 : (total / porPagina).ceil();
 
   @override
@@ -48,9 +50,17 @@ class PaginacionTabla extends StatelessWidget {
         spacing: 20,
         runSpacing: 10,
         children: [
-          Text(
-            'Mostrando $desde–$hasta de $total ${total == 1 ? 'resultado' : 'resultados'}',
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          Text.rich(
+            TextSpan(
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              children: [
+                const TextSpan(text: 'Mostrando '),
+                TextSpan(text: '$desde – $hasta', style: _negrita),
+                const TextSpan(text: ' de '),
+                TextSpan(text: '$total', style: _negrita),
+                TextSpan(text: ' ${total == 1 ? 'resultado' : 'resultados'}'),
+              ],
+            ),
           ),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -172,4 +182,25 @@ class _BotonNumero extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Resultado de [paginar]: los elementos de la página y la página realmente usada.
+class PaginaResultado<T> {
+  const PaginaResultado({required this.visibles, required this.pagina});
+
+  final List<T> visibles;
+
+  /// Página efectiva (empieza en 0). Si al filtrar quedan menos páginas que
+  /// la pedida, es la última.
+  final int pagina;
+}
+
+/// Corta [items] en la página [pagina] (empieza en 0) de [porPagina] elementos.
+PaginaResultado<T> paginar<T>(List<T> items, int pagina, int porPagina) {
+  final totalPaginas = items.isEmpty ? 1 : (items.length / porPagina).ceil();
+  final efectiva = pagina >= totalPaginas ? totalPaginas - 1 : (pagina < 0 ? 0 : pagina);
+  return PaginaResultado<T>(
+    visibles: items.skip(efectiva * porPagina).take(porPagina).toList(),
+    pagina: efectiva,
+  );
 }

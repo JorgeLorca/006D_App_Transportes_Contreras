@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import 'page_hero_banner.dart' show sombraTarjeta;
+import '../../theme/app_colors.dart';
+import '../page_hero_banner.dart' show sombraTarjeta;
 
 /// Tipo de estado para [EstadoBadge].
 enum EstadoTipo { ok, peligro, alerta, neutro }

@@ -13,6 +13,7 @@ import '../../repositories/ubicaciones_repository.dart';
 import '../../repositories/viajes_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/admin_shell.dart';
+import '../../widgets/app_alert.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/form_section_card.dart';
 
@@ -223,8 +224,28 @@ class _AsignarViajeScreenState extends State<AsignarViajeScreen> {
     });
   }
 
+  /// Campos obligatorios vacíos, en el orden en que aparecen en el formulario.
+  List<String> _camposFaltantes() {
+    final faltantes = <String>[];
+    if (_clienteId == null) faltantes.add('Cliente (origen)');
+    if (_regionId == null) faltantes.add('Región operativa');
+    if (_fechaProgramada == null) faltantes.add('Fecha programada');
+    if (_horaCarga == null) faltantes.add('Hora de carga');
+    if (_horaDescarga == null) faltantes.add('Hora de descarga');
+    if (_conductorRut == null) faltantes.add('Conductor');
+    if (_camionId == null) faltantes.add('Patente del camión');
+    return faltantes;
+  }
+
   Future<void> _asignar() async {
     if (_guardando) return;
+
+    final faltantes = _camposFaltantes();
+    if (faltantes.isNotEmpty) {
+      _formKey.currentState!.validate(); // marca en rojo los campos vacíos
+      await AppAlert.faltanDatos(context, campos: faltantes);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (_fechaProgramada == null || _horaCarga == null || _horaDescarga == null) {
       _mostrarMensaje('Completa la fecha y los horarios de carga y descarga.', Colors.red.shade700);
@@ -280,7 +301,11 @@ class _AsignarViajeScreenState extends State<AsignarViajeScreen> {
       await _viajesRepo.crear(viaje);
       if (!mounted) return;
       widget.onAsignar?.call(viaje);
-      _mostrarMensaje('Viaje asignado a $conductorNombre correctamente', AppColors.success);
+      AppAlert.exito(
+        context,
+        titulo: 'Viaje asignado exitosamente',
+        mensaje: 'El viaje fue asignado a $conductorNombre.',
+      );
       _limpiarFormulario();
     } on RepositoryException catch (e) {
       if (!mounted) return;

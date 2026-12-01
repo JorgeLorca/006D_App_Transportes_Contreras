@@ -6,6 +6,7 @@ import '../../models/trabajador.dart';
 import '../../repositories/repository_exception.dart';
 import '../../repositories/trabajadores_repository.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_alert.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/document_upload_field.dart';
 import '../../widgets/form_section_card.dart';
@@ -158,8 +159,27 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
     return null;
   }
 
+  /// Campos obligatorios vacíos, en el orden en que aparecen en el formulario.
+  List<String> _camposFaltantes() {
+    final faltantes = <String>[];
+    if (_nombreCtrl.text.trim().isEmpty) faltantes.add('Nombre completo');
+    if (_rutCtrl.text.trim().isEmpty) faltantes.add('RUT');
+    if (_correoCtrl.text.trim().isEmpty) faltantes.add('Correo electrónico');
+    if (_telefonoCtrl.text.trim().isEmpty) faltantes.add('Teléfono de contacto');
+    if (_passwordCtrl.text.isEmpty) faltantes.add('Contraseña');
+    if (_confirmPasswordCtrl.text.isEmpty) faltantes.add('Confirmar contraseña');
+    return faltantes;
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
+
+    final faltantes = _camposFaltantes();
+    if (faltantes.isNotEmpty) {
+      _formKey.currentState!.validate(); // marca en rojo los campos vacíos
+      await AppAlert.faltanDatos(context, campos: faltantes);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final confirmado = await mostrarDialogoConfirmacion(
@@ -219,25 +239,61 @@ class _TrabajadorFormScreenState extends State<TrabajadorFormScreen> {
 
       if (!mounted) return;
       widget.onGuardar?.call(trabajador);
-      _mostrarMensaje('Trabajador "${trabajador.nombreCompleto}" creado correctamente', AppColors.success);
+      AppAlert.exito(
+        context,
+        titulo: 'Trabajador registrado exitosamente',
+        mensaje: '${trabajador.nombreCompleto} fue agregado a la nómina.',
+      );
       _limpiarFormulario();
     } on FunctionException catch (e) {
       debugPrint('FunctionException: status=${e.status} details=${e.details} reason=${e.reasonPhrase}');
       if (!mounted) return;
+      if (e.status == 409 || AppAlert.esErrorDuplicado('${e.details} ${e.reasonPhrase}')) {
+        _avisarDuplicado(esCorreo: true);
+        return;
+      }
       _mostrarMensaje(
           'Error al crear credenciales de Auth (${e.status}): ${e.details ?? e.reasonPhrase}',
           Colors.red.shade700);
     } on RepositoryException catch (e) {
       debugPrint('RepositoryException: ${e.mensaje}');
       if (!mounted) return;
+      if (AppAlert.esErrorDuplicado(e.mensaje)) {
+        _avisarDuplicado(esCorreo: _apuntaACorreo(e.mensaje));
+        return;
+      }
       _mostrarMensaje(e.mensaje, Colors.red.shade700);
     } catch (e, st) {
       debugPrint('Error guardando trabajador: $e\n$st');
       if (!mounted) return;
+      if (AppAlert.esErrorDuplicado(e.toString())) {
+        _avisarDuplicado(esCorreo: _apuntaACorreo(e.toString()));
+        return;
+      }
       _mostrarMensaje('No se pudo guardar el trabajador: $e', Colors.red.shade700);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  /// ¿El texto del error menciona al correo? Si no, se asume que es el RUT.
+  bool _apuntaACorreo(String detalle) {
+    final t = detalle.toLowerCase();
+    // Si falló la función crear_conductor (paso de Auth), el duplicado es el correo.
+    return t.contains('email') ||
+        t.contains('correo') ||
+        t.contains('mail') ||
+        t.contains('crear_conductor');
+  }
+
+  void _avisarDuplicado({required bool esCorreo}) {
+    AppAlert.error(
+      context,
+      titulo: 'No se pudo registrar al trabajador',
+      mensaje: esCorreo
+          ? 'El correo ${_correoCtrl.text.trim()} ya está registrado en el sistema.'
+          : 'El RUT ${_rutCtrl.text.trim()} ya está registrado en el sistema.',
+    );
   }
 
   Future<void> _revertirUsuarioAuth(String authId) async {

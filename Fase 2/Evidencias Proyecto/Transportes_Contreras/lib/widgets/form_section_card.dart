@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
+import '../utils/clp_input_formatter.dart';
 
 /// Tarjeta con encabezado (icono + título, opcionalmente subtítulo) usada
 /// para agrupar campos relacionados dentro de un formulario.
@@ -414,8 +415,8 @@ class LabeledCurrencyField extends StatelessWidget {
     required this.label,
     required this.controller,
     required this.prefixIcon,
-    this.prefixLabel = 'CLP',
-    this.hint = '0.00',
+    this.prefixLabel = r'$',
+    this.hint = '0',
     this.validator,
   });
 
@@ -445,7 +446,7 @@ class LabeledCurrencyField extends StatelessWidget {
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: validator,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          inputFormatters: const [ClpInputFormatter()],
           style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: hint,

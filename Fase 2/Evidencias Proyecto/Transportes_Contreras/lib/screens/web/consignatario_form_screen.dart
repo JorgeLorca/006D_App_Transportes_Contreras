@@ -7,6 +7,7 @@ import '../../repositories/consignatarios_repository.dart';
 import '../../repositories/repository_exception.dart';
 import '../../repositories/ubicaciones_repository.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_alert.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/form_section_card.dart';
 import '../../widgets/modificar_form_layout.dart';
@@ -128,8 +129,25 @@ class _ConsignatarioFormScreenState extends State<ConsignatarioFormScreen> {
     });
   }
 
+  /// Campos obligatorios vacíos, en el orden en que aparecen en el formulario.
+  List<String> _camposFaltantes() {
+    final faltantes = <String>[];
+    if (_nombreEmpresaCtrl.text.trim().isEmpty) faltantes.add('Nombre de la empresa');
+    if (_direccionCtrl.text.trim().isEmpty) faltantes.add('Dirección');
+    if (_selectedRegionId == null) faltantes.add('Región');
+    if (_selectedComunaId == null) faltantes.add('Comuna');
+    return faltantes;
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
+
+    final faltantes = _camposFaltantes();
+    if (faltantes.isNotEmpty) {
+      _formKey.currentState!.validate(); // marca en rojo los campos vacíos
+      await AppAlert.faltanDatos(context, campos: faltantes);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final consignatario = Consignatario(
@@ -167,9 +185,10 @@ class _ConsignatarioFormScreenState extends State<ConsignatarioFormScreen> {
       await _repo.crear(consignatario);
       if (!mounted) return;
       widget.onGuardar?.call(consignatario);
-      _mostrarMensaje(
-        'Consignatario "${consignatario.nombreEmpresa}" guardado correctamente',
-        AppColors.success,
+      AppAlert.exito(
+        context,
+        titulo: 'Consignatario registrado exitosamente',
+        mensaje: 'La empresa "${consignatario.nombreEmpresa}" fue agregada correctamente.',
       );
       _limpiarFormulario();
     } on RepositoryException catch (e) {

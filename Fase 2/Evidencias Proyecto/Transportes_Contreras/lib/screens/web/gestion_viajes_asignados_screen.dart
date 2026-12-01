@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/admin_shell.dart';
+import '../../widgets/app_alert.dart';
 
 typedef ViajeAdminItem = Map<String, dynamic>;
 
@@ -347,17 +348,19 @@ class _GestionViajesAsignadosScreenState extends State<GestionViajesAsignadosScr
 
       if (mounted) {
         _cargarViajesDesdeSupabase();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Viaje eliminado y planilla actualizada correctamente.'),
-            backgroundColor: AppColors.textPrimary,
-          ),
+        AppAlert.eliminado(
+          context,
+          titulo: 'Viaje eliminado exitosamente',
+          mensaje: 'El viaje fue eliminado y la planilla actualizada.',
         );
       }
     } catch (e) {
+      debugPrint('Error eliminando viaje: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: Colors.red),
+        AppAlert.error(
+          context,
+          titulo: 'No se pudo eliminar el viaje',
+          mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
         );
       }
     }
@@ -512,15 +515,20 @@ class _GestionViajesAsignadosScreenState extends State<GestionViajesAsignadosScr
                             if (mounted) {
                               Navigator.pop(modalCtx);
                               _cargarViajesDesdeSupabase();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Viaje actualizado/reasignado correctamente.')),
+                              AppAlert.exito(
+                                context,
+                                titulo: 'Viaje reasignado exitosamente',
+                                mensaje: 'Los cambios del viaje fueron guardados.',
                               );
                             }
                           } catch (e) {
                             setModalState(() => guardando = false);
+                            debugPrint('Error reasignando viaje: $e');
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                              AppAlert.error(
+                                context,
+                                titulo: 'No se pudo reasignar el viaje',
+                                mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
                               );
                             }
                           }

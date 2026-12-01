@@ -7,6 +7,7 @@ import '../../repositories/repository_exception.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/document_upload_field.dart';
 import '../../widgets/form_section_card.dart';
+import '../../widgets/app_alert.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/modificar_form_layout.dart';
 
@@ -124,6 +125,14 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
     }
   }
 
+  void _avisarPatenteDuplicada(String patente) {
+    AppAlert.error(
+      context,
+      titulo: 'No se pudo registrar el camión',
+      mensaje: 'La patente $patente ya existe en el sistema.',
+    );
+  }
+
   void _mostrarMensaje(String texto, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(texto), backgroundColor: color),
@@ -154,8 +163,26 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
     });
   }
 
+  /// Campos obligatorios vacíos, en el orden en que aparecen en el formulario.
+  List<String> _camposFaltantes() {
+    final faltantes = <String>[];
+    if (_marcaCtrl.text.trim().isEmpty) faltantes.add('Marca');
+    if (_modeloCtrl.text.trim().isEmpty) faltantes.add('Modelo');
+    if (_tipoCtrl.text.trim().isEmpty) faltantes.add('Tipo de camión');
+    if (_patenteCtrl.text.trim().isEmpty) faltantes.add('Patente del camión');
+    if (_anioCtrl.text.trim().isEmpty) faltantes.add('Año de fabricación');
+    return faltantes;
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
+
+    final faltantes = _camposFaltantes();
+    if (faltantes.isNotEmpty) {
+      _formKey.currentState!.validate(); // marca en rojo los campos vacíos
+      await AppAlert.faltanDatos(context, campos: faltantes);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final camion = Camion(
@@ -198,17 +225,29 @@ class _CamionFormScreenState extends State<CamionFormScreen> {
       );
       if (!mounted) return;
       widget.onGuardar?.call(camion);
-      _mostrarMensaje('Camión patente "${camion.patente}" guardado correctamente', AppColors.success);
+      AppAlert.exito(
+        context,
+        titulo: 'Camión registrado exitosamente',
+        mensaje: 'El camión patente "${camion.patente}" fue agregado al inventario.',
+      );
       _limpiarFormulario();
     } on RepositoryException catch (e) {
       if (!mounted) return;
-      _mostrarMensaje(e.mensaje, Colors.red.shade700);
-    } catch (_) {
+      if (AppAlert.esErrorDuplicado(e.mensaje)) {
+        _avisarPatenteDuplicada(camion.patente);
+      } else {
+        _mostrarMensaje(e.mensaje, Colors.red.shade700);
+      }
+    } catch (e) {
       if (!mounted) return;
-      _mostrarMensaje(
-        'No se pudo guardar el camión. Revisa tu conexión e inténtalo de nuevo.',
-        Colors.red.shade700,
-      );
+      if (AppAlert.esErrorDuplicado(e.toString())) {
+        _avisarPatenteDuplicada(camion.patente);
+      } else {
+        _mostrarMensaje(
+          'No se pudo guardar el camión. Revisa tu conexión e inténtalo de nuevo.',
+          Colors.red.shade700,
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }

@@ -5,8 +5,9 @@ import '../../theme/app_colors.dart';
 import 'camion_form_screen.dart';
 import 'modificar/camion_modificar_screen.dart';
 import '../../widgets/page_hero_banner.dart';
-import '../../widgets/entity_list_card.dart';
-import '../../widgets/list_page_widgets.dart';
+import '../../widgets/app_alert.dart';
+import '../../widgets/listas/entity_list_card.dart';
+import '../../widgets/listas/list_page_widgets.dart';
 import '../../widgets/detalle_dialog.dart';
 import '../../widgets/documento_viewer.dart';
 
@@ -190,7 +191,7 @@ class _ListaCamionesScreenState extends State<ListaCamionesScreen> {
         query = Supabase.instance.client.from('camiones').delete().eq('patente', camion['patente']);
       }
 
-      final resultado = await query.select();
+      await query.select();
 
       if (mounted) {
         setState(() {
@@ -201,19 +202,18 @@ class _ListaCamionesScreenState extends State<ListaCamionesScreen> {
           }
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(resultado.isNotEmpty
-                ? 'Camión ${camion['patente']} eliminado de Supabase.'
-                : 'Camión removido de la vista.'),
-            backgroundColor: AppColors.textPrimary,
-          ),
+        AppAlert.eliminado(
+          context,
+          titulo: 'Camión eliminado',
+          mensaje: 'El camión fue eliminado correctamente.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar camión: $e'), backgroundColor: Colors.red),
+        AppAlert.error(
+          context,
+          titulo: 'No se pudo eliminar el camión',
+          mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
         );
       }
     }

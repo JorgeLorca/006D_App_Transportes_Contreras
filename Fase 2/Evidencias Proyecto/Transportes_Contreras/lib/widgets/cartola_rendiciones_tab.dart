@@ -6,8 +6,10 @@ import '../repositories/planillas_repository.dart';
 import '../repositories/repository_exception.dart';
 import '../theme/app_colors.dart';
 import '../utils/cartola_rendiciones_pdf.dart';
+import 'listas/entity_list_card.dart' show EstadoTipo;
+import 'listas/paginacion_tabla.dart';
+import 'listas/tabla_lista.dart';
 import 'month_picker_dialog.dart';
-import 'paginacion_tabla.dart';
 
 /// Pestaña "Cartola histórica" de Rendiciones: una cartola por conductor y por
 /// ciclo (del 21 de un mes al 20 del siguiente), descargable en PDF.
@@ -36,11 +38,6 @@ class CartolaRendicionesTab extends StatefulWidget {
 
 class _CartolaRendicionesTabState extends State<CartolaRendicionesTab> {
   static const _cartolasPorPagina = 10;
-
-  /// Ancho relativo: n° de cartola, conductor, RUT, período, viajes, estado, acción.
-  static const _flex = [2, 4, 3, 4, 2, 3, 3];
-
-  static const _estiloDato = TextStyle(fontSize: 13, color: AppColors.textPrimary);
 
   static const _diaCierre = 20;
   static const _descargandoAnual = '__anual__';
@@ -541,64 +538,93 @@ class _CartolaRendicionesTabState extends State<CartolaRendicionesTab> {
     required int pagina,
     required bool hayPlanillas,
   }) {
-    final Widget cuerpo;
-    if (total == 0) {
-      cuerpo = _buildVacio(hayPlanillas: hayPlanillas);
-    } else {
-      cuerpo = Column(
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) =>
-                constraints.maxWidth >= 860 ? _buildTablaAncha(visibles) : _buildListaAngosta(visibles),
-          ),
-          PaginacionTabla(
-            total: total,
-            pagina: pagina,
-            porPagina: _cartolasPorPagina,
-            onCambiarPagina: (p) => setState(() => _pagina = p),
-          ),
-        ],
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+    return TablaLista<_Cartola>(
+      titulo: 'Cartolas históricas',
+      icono: Icons.history,
+      conteo: '$total ${total == 1 ? 'cartola' : 'cartolas'}',
+      anchoMinimo: 860,
+      columnas: const [
+        TablaColumna('N° CARTOLA', flex: 2),
+        TablaColumna('CONDUCTOR', flex: 4),
+        TablaColumna('RUT', flex: 3),
+        TablaColumna('PERÍODO', flex: 4),
+        TablaColumna('VIAJES', flex: 2),
+        TablaColumna('ESTADO', flex: 3),
+        TablaColumna('ACCIÓN', flex: 3, alineacion: Alignment.centerRight),
+      ],
+      filas: visibles,
+      vacio: _buildVacio(hayPlanillas: hayPlanillas),
+      pie: PaginacionTabla(
+        total: total,
+        pagina: pagina,
+        porPagina: _cartolasPorPagina,
+        onCambiarPagina: (p) => setState(() => _pagina = p),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      celdas: (c) => [
+        Text('#${c.numero}', style: EstiloTabla.datoFuerte),
+        Row(
+          children: [
+            AvatarIniciales(c.planilla.conductorNombre),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                c.planilla.conductorNombre,
+                softWrap: true,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+        Text(c.planilla.conductorRut, style: EstiloTabla.dato),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('${_dmy(c.planilla.inicioCiclo)} al ${_dmy(c.planilla.finCiclo)}', style: EstiloTabla.dato),
+            if (c.enCurso) EstadoPill.tipo('En curso', EstadoTipo.alerta),
+          ],
+        ),
+        Text('${c.planilla.viajesCompletados}', style: EstiloTabla.dato),
+        _pillEstado(c.planilla),
+        _buildAccion(c),
+      ],
+      tarjetaAngosta: (c) => Row(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            color: AppColors.surfaceMuted,
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Cartolas históricas',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                Text(
+                  c.planilla.conductorNombre,
+                  softWrap: true,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    '$total ${total == 1 ? 'cartola' : 'cartolas'}',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  'Cartola N° ${c.numero}  ·  ${c.planilla.conductorRut}',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_dmy(c.planilla.inicioCiclo)} al ${_dmy(c.planilla.finCiclo)}  ·  '
+                  '${c.planilla.viajesCompletados} ${c.planilla.viajesCompletados == 1 ? 'viaje' : 'viajes'}',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    _pillEstado(c.planilla),
+                    if (c.enCurso) EstadoPill.tipo('En curso', EstadoTipo.alerta),
+                  ],
                 ),
               ],
             ),
           ),
-          cuerpo,
+          const SizedBox(width: 8),
+          _buildAccion(c),
         ],
       ),
     );
@@ -628,141 +654,13 @@ class _CartolaRendicionesTabState extends State<CartolaRendicionesTab> {
     );
   }
 
-  Widget _celda(int columna, Widget hijo) => Expanded(flex: _flex[columna], child: hijo);
-
-  Widget _buildTablaAncha(List<_Cartola> cartolas) {
-    const estiloCabecera = TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 0.6,
-      color: AppColors.textSecondary,
-    );
-
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-          child: Row(
-            children: [
-              _celda(0, const Text('N° CARTOLA', style: estiloCabecera)),
-              _celda(1, const Text('CONDUCTOR', style: estiloCabecera)),
-              _celda(2, const Text('RUT', style: estiloCabecera)),
-              _celda(3, const Text('PERÍODO', style: estiloCabecera)),
-              _celda(4, const Text('VIAJES', style: estiloCabecera)),
-              _celda(5, const Text('ESTADO', style: estiloCabecera)),
-              _celda(6, const SizedBox.shrink()),
-            ],
-          ),
-        ),
-        for (final c in cartolas)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            constraints: const BoxConstraints(minHeight: 52),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(
-              children: [
-                _celda(0, Text('${c.numero}', style: _estiloDato)),
-                _celda(
-                  1,
-                  Text(
-                    c.planilla.conductorNombre,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                ),
-                _celda(2, Text(c.planilla.conductorRut, style: _estiloDato)),
-                _celda(
-                  3,
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '${_dmy(c.planilla.inicioCiclo)} al ${_dmy(c.planilla.finCiclo)}',
-                          overflow: TextOverflow.ellipsis,
-                          style: _estiloDato,
-                        ),
-                      ),
-                      if (c.enCurso) ...[const SizedBox(width: 8), _badge('EN CURSO', AppColors.warning)],
-                    ],
-                  ),
-                ),
-                _celda(4, Text('${c.planilla.viajesCompletados}', style: _estiloDato)),
-                _celda(5, Align(alignment: Alignment.centerLeft, child: _badgeEstado(c.planilla))),
-                _celda(6, Align(alignment: Alignment.centerRight, child: _buildAccion(c))),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildListaAngosta(List<_Cartola> cartolas) {
-    return Column(
-      children: [
-        for (final c in cartolas)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        c.planilla.conductorNombre,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Cartola N° ${c.numero}  ·  ${c.planilla.conductorRut}',
-                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_dmy(c.planilla.inicioCiclo)} al ${_dmy(c.planilla.finCiclo)}  ·  '
-                        '${c.planilla.viajesCompletados} ${c.planilla.viajesCompletados == 1 ? 'viaje' : 'viajes'}',
-                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          _badgeEstado(c.planilla),
-                          if (c.enCurso) _badge('EN CURSO', AppColors.warning),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _buildAccion(c),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _badge(String texto, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-      child: Text(
-        texto,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: color),
-      ),
-    );
-  }
-
-  Widget _badgeEstado(PlanillaMensual p) {
-    if (p.aprobada) return _badge('APROBADA', AppColors.success);
+  /// Pastilla con el estado de la planilla de la cartola.
+  Widget _pillEstado(PlanillaMensual p) {
+    if (p.aprobada) return EstadoPill.tipo('Aprobada', EstadoTipo.ok);
     if (p.estado.trim().toLowerCase() == PlanillaMensual.estadoEnRevision) {
-      return _badge('EN REVISIÓN', AppColors.warning);
+      return EstadoPill.tipo('En revisión', EstadoTipo.alerta);
     }
-    return _badge(p.estado.trim().isEmpty ? 'SIN ESTADO' : p.estado.toUpperCase(), AppColors.textSecondary);
+    return EstadoPill.tipo(p.estado.trim().isEmpty ? 'Sin estado' : p.estado, EstadoTipo.neutro);
   }
 
   Widget _buildAccion(_Cartola c) {

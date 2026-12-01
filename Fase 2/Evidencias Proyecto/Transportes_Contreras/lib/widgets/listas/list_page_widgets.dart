@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import 'page_hero_banner.dart';
+import '../../theme/app_colors.dart';
+import '../page_hero_banner.dart';
 
 /// Barra superior: buscador + (filtros avanzados) + botón agregar.
 class ListToolbar extends StatelessWidget {

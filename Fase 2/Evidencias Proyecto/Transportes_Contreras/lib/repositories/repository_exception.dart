@@ -27,6 +27,9 @@ RepositoryException traducirErrorPostgrest(
     case '42703':
     case 'PGRST204':
       return RepositoryException('Una columna no existe en "$tabla": ${e.message}');
+    case '22003':
+      return RepositoryException(
+          'Uno de los montos es demasiado grande. Revisa las tarifas e ingresa un valor menor.');
     case '23502':
       return RepositoryException('Falta un dato obligatorio en "$tabla": ${e.message}');
     default:

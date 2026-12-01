@@ -6,8 +6,8 @@ import '../../../models/region.dart';
 import '../../../repositories/consignatarios_repository.dart';
 import '../../../repositories/repository_exception.dart';
 import '../../../repositories/ubicaciones_repository.dart';
-import '../../../theme/app_colors.dart';
 import '../../../widgets/modificar_form_layout.dart';
+import '../../../widgets/app_alert.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/form_section_card.dart';
 
@@ -170,9 +170,10 @@ class _ConsignatarioModificarScreenState extends State<ConsignatarioModificarScr
       await _repo.actualizar(consignatarioActualizado);
       if (!mounted) return;
       widget.onActualizar?.call(consignatarioActualizado);
-      _mostrarMensaje(
-        'Consignatario "${consignatarioActualizado.nombreEmpresa}" actualizado correctamente',
-        AppColors.success,
+      AppAlert.exito(
+        context,
+        titulo: 'Consignatario actualizado exitosamente',
+        mensaje: 'Los datos de "${consignatarioActualizado.nombreEmpresa}" fueron guardados.',
       );
       Navigator.of(context).pop(true);
     } on RepositoryException catch (e) {

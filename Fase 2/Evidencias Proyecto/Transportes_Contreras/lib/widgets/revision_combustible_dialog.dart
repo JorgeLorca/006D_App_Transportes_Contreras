@@ -223,8 +223,7 @@ class _DialogoRevisionCombustibleState extends State<_DialogoRevisionCombustible
           Expanded(
             child: Text(
               'Revisar registro de combustible',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               style: TextStyle(
                 fontSize: compacto ? 16 : 18,
                 fontWeight: FontWeight.w800,

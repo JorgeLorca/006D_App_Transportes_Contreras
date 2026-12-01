@@ -6,8 +6,9 @@ import 'trabajador_form_screen.dart';
 import 'modificar/trabajador_modificar_screen.dart';
 import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
-import '../../widgets/entity_list_card.dart';
-import '../../widgets/list_page_widgets.dart';
+import '../../widgets/app_alert.dart';
+import '../../widgets/listas/entity_list_card.dart';
+import '../../widgets/listas/list_page_widgets.dart';
 import '../../widgets/detalle_dialog.dart';
 import '../../widgets/documento_viewer.dart';
 
@@ -326,17 +327,25 @@ class _ListaTrabajadoresScreenState extends State<ListaTrabajadoresScreen> {
           }
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(avisoAuth ?? 'Trabajador ${trabajador['nombre']} eliminado correctamente.'),
-            backgroundColor: avisoAuth == null ? AppColors.textPrimary : Colors.orange.shade800,
-          ),
-        );
+        if (avisoAuth == null) {
+          AppAlert.eliminado(
+            context,
+            titulo: 'Trabajador eliminado',
+            mensaje: 'El trabajador fue eliminado correctamente.',
+          );
+        } else {
+          // Se borró el trabajador pero falló el usuario de acceso: aviso aparte.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(avisoAuth), backgroundColor: Colors.orange.shade800),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: Colors.red),
+        AppAlert.error(
+          context,
+          titulo: 'No se pudo eliminar el trabajador',
+          mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
         );
       }
     }

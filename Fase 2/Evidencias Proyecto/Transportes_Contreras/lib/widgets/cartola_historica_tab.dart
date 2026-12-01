@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import '../models/registro_combustible.dart';
 import '../theme/app_colors.dart';
 import '../utils/cartola_combustible_pdf.dart';
+import 'listas/entity_list_card.dart' show EstadoTipo;
 import 'month_picker_dialog.dart';
+import 'listas/tabla_lista.dart';
 
 /// Pestaña "Cartola histórica": una cartola por ciclo de Transportes Contreras
 /// (del 21 de un mes al 20 del siguiente), descargable en PDF.
@@ -33,12 +35,6 @@ class _CartolaHistoricaTabState extends State<CartolaHistoricaTab> {
 
   /// El ciclo termina el día 20 (y el siguiente empieza el 21).
   static const _diaCierre = 20;
-
-  /// Ancho relativo de las columnas de la tabla:
-  /// n° de cartola, período, fecha de emisión, registros, acción.
-  static const _flex = [2, 4, 3, 2, 3];
-
-  static const _estiloDato = TextStyle(fontSize: 13, color: AppColors.textPrimary);
 
   /// Primer día del mes en que termina el ciclo (rango del filtro).
   late DateTime _mesInicio;
@@ -420,55 +416,61 @@ class _CartolaHistoricaTabState extends State<CartolaHistoricaTab> {
   }
 
   Widget _buildTabla(List<_Ciclo> ciclos, {required bool hayRegistros}) {
-    final Widget cuerpo;
-    if (ciclos.isEmpty) {
-      cuerpo = _buildVacio(hayRegistros: hayRegistros);
-    } else {
-      cuerpo = LayoutBuilder(
-        builder: (context, constraints) {
-          return constraints.maxWidth >= 720 ? _buildTablaAncha(ciclos) : _buildListaAngosta(ciclos);
-        },
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return TablaLista<_Ciclo>(
+      titulo: 'Cartolas históricas',
+      icono: Icons.history,
+      conteo: '${ciclos.length} ${ciclos.length == 1 ? 'cartola' : 'cartolas'}',
+      anchoMinimo: 720,
+      columnas: const [
+        TablaColumna('N° DE CARTOLA', flex: 2),
+        TablaColumna('PERÍODO', flex: 4),
+        TablaColumna('FECHA DE EMISIÓN', flex: 3),
+        TablaColumna('REGISTROS', flex: 2),
+        TablaColumna('ACCIÓN', flex: 3, alineacion: Alignment.centerRight),
+      ],
+      filas: ciclos,
+      vacio: _buildVacio(hayRegistros: hayRegistros),
+      celdas: (c) => [
+        Text('#${c.numero}', style: EstiloTabla.datoFuerte),
+        Text('${_dmy(c.inicio)} al ${_dmy(c.fin)}', style: EstiloTabla.dato),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(_dmy(c.fin), style: EstiloTabla.dato),
+            if (c.enCurso) EstadoPill.tipo('En curso', EstadoTipo.alerta),
+          ],
+        ),
+        Text('${c.registros.length}', style: EstiloTabla.dato),
+        _buildAccion(c),
+      ],
+      tarjetaAngosta: (c) => Row(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            color: AppColors.surfaceMuted,
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Cartolas históricas',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Cartola N° ${c.numero}', style: EstiloTabla.datoFuerte),
+                    if (c.enCurso) EstadoPill.tipo('En curso', EstadoTipo.alerta),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    '${ciclos.length} ${ciclos.length == 1 ? 'cartola' : 'cartolas'}',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_dmy(c.inicio)} al ${_dmy(c.fin)}  ·  ${c.registros.length} '
+                  '${c.registros.length == 1 ? 'registro' : 'registros'}',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
-          cuerpo,
+          const SizedBox(width: 8),
+          _buildAccion(c),
         ],
       ),
     );
@@ -494,115 +496,6 @@ class _CartolaHistoricaTabState extends State<CartolaHistoricaTab> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _celda(int columna, Widget hijo) => Expanded(flex: _flex[columna], child: hijo);
-
-  Widget _buildTablaAncha(List<_Ciclo> ciclos) {
-    const estiloCabecera = TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 0.6,
-      color: AppColors.textSecondary,
-    );
-
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-          child: Row(
-            children: [
-              _celda(0, const Text('N° DE CARTOLA', style: estiloCabecera)),
-              _celda(1, const Text('PERÍODO', style: estiloCabecera)),
-              _celda(2, const Text('FECHA DE EMISIÓN', style: estiloCabecera)),
-              _celda(3, const Text('REGISTROS', style: estiloCabecera)),
-              _celda(4, const SizedBox.shrink()),
-            ],
-          ),
-        ),
-        for (final c in ciclos)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            constraints: const BoxConstraints(minHeight: 52),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(
-              children: [
-                _celda(0, Text('${c.numero}', style: _estiloDato)),
-                _celda(1, Text('${_dmy(c.inicio)} al ${_dmy(c.fin)}', style: _estiloDato)),
-                _celda(
-                  2,
-                  Row(
-                    children: [
-                      Text(_dmy(c.fin), style: _estiloDato),
-                      if (c.enCurso) ...[const SizedBox(width: 8), _badgeEnCurso()],
-                    ],
-                  ),
-                ),
-                _celda(3, Text('${c.registros.length}', style: _estiloDato)),
-                _celda(4, Align(alignment: Alignment.centerRight, child: _buildAccion(c))),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// Versión para pantallas angostas: cada cartola es un bloque.
-  Widget _buildListaAngosta(List<_Ciclo> ciclos) {
-    return Column(
-      children: [
-        for (final c in ciclos)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Cartola N° ${c.numero}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (c.enCurso) ...[const SizedBox(width: 8), _badgeEnCurso()],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_dmy(c.inicio)} al ${_dmy(c.fin)}  ·  ${c.registros.length} '
-                        '${c.registros.length == 1 ? 'registro' : 'registros'}',
-                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _buildAccion(c),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _badgeEnCurso() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.warning.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-      child: const Text(
-        'EN CURSO',
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: AppColors.warning),
       ),
     );
   }

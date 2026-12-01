@@ -4,7 +4,8 @@ import '../../models/consignatario.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/csv_exporter.dart';
 import '../../widgets/page_hero_banner.dart';
-import '../../widgets/entity_list_card.dart';
+import '../../widgets/app_alert.dart';
+import '../../widgets/listas/entity_list_card.dart';
 import '../../widgets/detalle_dialog.dart';
 import 'consignatario_form_screen.dart';
 import 'modificar/consignatario_modificar_screen.dart';
@@ -17,6 +18,10 @@ class ListaConsignatariosScreen extends StatefulWidget {
 }
 
 class _ListaConsignatariosScreenState extends State<ListaConsignatariosScreen> {
+  /// Consignatario de uso interno: se asigna a un viaje cuando el admin no
+  /// elige consignatario en Asignar Viaje. No se muestra ni se cuenta aquí.
+  static const String _nombreConsignatarioInterno = 'pendiente';
+
   final int _itemsPorPagina = 8;
   int _paginaActual = 1;
 
@@ -64,7 +69,11 @@ class _ListaConsignatariosScreenState extends State<ListaConsignatariosScreen> {
 
       if (mounted) {
         final List<dynamic> listaRemota = data as List<dynamic>? ?? [];
-        final List<Map<String, dynamic>> datosMapeados = listaRemota.map((c) {
+        final List<Map<String, dynamic>> datosMapeados = listaRemota.where((c) {
+          // Oculta el consignatario interno "pendiente" (afecta lista, total y CSV).
+          final nombre = ((c as Map<String, dynamic>)['nombre_empresa'] ?? '').toString().trim().toLowerCase();
+          return nombre != _nombreConsignatarioInterno;
+        }).map((c) {
           final map = c as Map<String, dynamic>;
           final nombreEmpresa = (map['nombre_empresa'] ?? map['nombre'] ?? 'Sin Nombre').toString();
           final calle = (map['direccion'] ?? '').toString().trim();
@@ -255,17 +264,18 @@ class _ListaConsignatariosScreenState extends State<ListaConsignatariosScreen> {
           }
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Consignatario ${item['nombre']} eliminado.'),
-            backgroundColor: AppColors.textPrimary,
-          ),
+        AppAlert.eliminado(
+          context,
+          titulo: 'Consignatario eliminado',
+          mensaje: 'El consignatario fue eliminado correctamente.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: Colors.red),
+        AppAlert.error(
+          context,
+          titulo: 'No se pudo eliminar el consignatario',
+          mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
         );
       }
     }

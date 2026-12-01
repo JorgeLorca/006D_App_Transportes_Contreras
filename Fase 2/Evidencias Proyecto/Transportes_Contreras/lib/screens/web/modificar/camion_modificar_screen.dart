@@ -4,9 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../../models/camion.dart';
 import '../../../repositories/camiones_repository.dart';
 import '../../../repositories/repository_exception.dart';
-import '../../../theme/app_colors.dart';
 import '../../../utils/formato.dart';
 import '../../../widgets/modificar_form_layout.dart';
+import '../../../widgets/app_alert.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/form_section_card.dart';
 
@@ -131,9 +131,10 @@ class _CamionModificarScreenState extends State<CamionModificarScreen> {
       );
       if (!mounted) return;
       widget.onActualizar?.call(camionActualizado);
-      _mostrarMensaje(
-        'Camión patente "${camionActualizado.patente}" actualizado correctamente',
-        AppColors.success,
+      AppAlert.exito(
+        context,
+        titulo: 'Camión actualizado exitosamente',
+        mensaje: 'Los datos del camión patente "${camionActualizado.patente}" fueron guardados.',
       );
       Navigator.of(context).pop(true);
     } on RepositoryException catch (e) {

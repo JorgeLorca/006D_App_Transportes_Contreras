@@ -5,7 +5,7 @@ import '../../repositories/asistencia_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/page_hero_banner.dart';
-import '../../widgets/paginacion_tabla.dart';
+import '../../widgets/listas/paginacion_tabla.dart';
 import '../../widgets/stat_card.dart';
 
 /// Monitoreo de asistencia: lista de los eventos que marcan los conductores

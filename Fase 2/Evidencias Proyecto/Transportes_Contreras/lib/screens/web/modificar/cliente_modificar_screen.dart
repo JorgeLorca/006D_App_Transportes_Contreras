@@ -7,8 +7,10 @@ import '../../../repositories/clientes_repository.dart';
 import '../../../repositories/repository_exception.dart';
 import '../../../repositories/ubicaciones_repository.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/clp_input_formatter.dart';
 import '../../../utils/formato.dart';
 import '../../../widgets/modificar_form_layout.dart';
+import '../../../widgets/app_alert.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/form_section_card.dart';
 
@@ -89,7 +91,7 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
   }
 
   static String _numeroParaCampo(double valor) {
-    return valor == valor.roundToDouble() ? valor.toStringAsFixed(0) : valor.toString();
+    return ClpInputFormatter.formatear(valor);
   }
 
   Future<void> _cargarRegiones() async {
@@ -166,7 +168,7 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
 
   String? _validarMonto(String? v) {
     if (v == null || v.trim().isEmpty) return 'Ingresa un monto';
-    final monto = double.tryParse(v.trim());
+    final monto = ClpInputFormatter.aDouble(v);
     if (monto == null || monto < 0) return 'Monto inválido';
     return null;
   }
@@ -183,12 +185,12 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
       direccion: capitalizarTexto(_direccionCtrl.text),
       comunaId: _selectedComunaId!,
       regionId: _selectedRegionId!,
-      valorViajeCamion: double.parse(_valorViajeCtrl.text.trim()),
-      tarifaNocturnaCamion: double.parse(_tarifaNocturnaCtrl.text.trim()),
-      valorPeonetaCamion: double.parse(_peonetaCtrl.text.trim()),
-      valorViajeRampla: double.parse(_valorViajeRamplaCtrl.text.trim()),
-      tarifaNocturnaRampla: double.parse(_tarifaNocturnaRamplaCtrl.text.trim()),
-      valorPeonetaRampla: double.parse(_peonetaRamplaCtrl.text.trim()),
+      valorViajeCamion: ClpInputFormatter.aDouble(_valorViajeCtrl.text)!,
+      tarifaNocturnaCamion: ClpInputFormatter.aDouble(_tarifaNocturnaCtrl.text)!,
+      valorPeonetaCamion: ClpInputFormatter.aDouble(_peonetaCtrl.text)!,
+      valorViajeRampla: ClpInputFormatter.aDouble(_valorViajeRamplaCtrl.text)!,
+      tarifaNocturnaRampla: ClpInputFormatter.aDouble(_tarifaNocturnaRamplaCtrl.text)!,
+      valorPeonetaRampla: ClpInputFormatter.aDouble(_peonetaRamplaCtrl.text)!,
     );
 
     final regionNombre = _regiones
@@ -227,19 +229,21 @@ class _ClienteModificarScreenState extends State<ClienteModificarScreen> {
       await _repo.actualizar(clienteActualizado);
       if (!mounted) return;
       widget.onActualizar?.call(clienteActualizado);
-      _mostrarMensaje(
-        'Cliente "${clienteActualizado.nombreEmpresa}" actualizado correctamente',
-        AppColors.success,
+      AppAlert.exito(
+        context,
+        titulo: 'Cliente actualizado exitosamente',
+        mensaje: 'Los datos del cliente "${clienteActualizado.nombreEmpresa}" fueron guardados.',
       );
       Navigator.of(context).pop(true);
     } on RepositoryException catch (e) {
       if (!mounted) return;
-      _mostrarMensaje(e.mensaje, Colors.red.shade700);
+      AppAlert.error(context, titulo: 'No se pudo actualizar el cliente', mensaje: e.mensaje);
     } catch (_) {
       if (!mounted) return;
-      _mostrarMensaje(
-        'No se pudo actualizar el cliente. Revisa tu conexión e inténtalo de nuevo.',
-        Colors.red.shade700,
+      AppAlert.error(
+        context,
+        titulo: 'No se pudo actualizar el cliente',
+        mensaje: 'Revisa tu conexión e inténtalo de nuevo.',
       );
     } finally {
       if (mounted) setState(() => _guardando = false);
